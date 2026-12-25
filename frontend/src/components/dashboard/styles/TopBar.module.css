@@ -1,94 +1,69 @@
 .topbar {
-  position: relative;
+  position: sticky;
+  z-index: 10;
+  top: 0;
   display: flex;
-  height: 61px;
+  min-height: 64px;
   align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 0 30px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+  gap: 16px;
+  padding: 0 28px;
+  border-width: 0 0 1px;
 }
 
 .breadcrumb {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 9px;
+  margin-right: auto;
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.breadcrumb a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.breadcrumb a:hover {
+  color: var(--color-text-primary);
 }
 
 .breadcrumb span:last-child {
   color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.topbar .search {
+  width: min(300px, 34vw);
 }
 
 .actions {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.search {
-  width: 238px;
-  margin-right: 4px;
-}
-
-.themeControl {
-  display: flex;
-  height: 36px;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  font-size: 13px;
-}
-
-.themeControl select {
-  max-width: 82px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--color-text-primary);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.themeControl:focus-within {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 14%, transparent);
-}
-
-.themeControl option {
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-}
-
 .iconButton {
   position: relative;
-  width: 36px;
-  min-height: 36px;
-  color: var(--color-text-secondary);
-  font-size: 16px;
 }
 
 .notificationDot {
   position: absolute;
-  top: 8px;
+  top: 7px;
   right: 8px;
-  width: 6px;
-  height: 6px;
-  border: 1px solid var(--color-surface);
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--color-surface);
   border-radius: 50%;
   background: var(--color-accent);
 }
 
 .profile {
   display: grid;
-  width: 30px;
-  height: 30px;
+  padding: 0;
   place-items: center;
   border: 0;
   border-radius: 50%;
@@ -99,256 +74,139 @@
   display: none;
 }
 
+/* Nested blur does not work inside the blurred bar, so popovers are solid. */
 .popover {
   position: absolute;
   z-index: 50;
   top: calc(100% + 12px);
   right: 0;
-  width: min(310px, calc(100vw - 24px));
+  width: min(370px, calc(100vw - 24px));
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: 11px;
+  border-radius: 20px;
   background: var(--color-surface);
-  box-shadow: 0 12px 32px rgb(18 22 36 / 16%);
+  box-shadow: var(--shadow-overlay);
+  animation: pop 260ms var(--ease-spring);
+  transform-origin: top right;
 }
 
 .popoverHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 15px;
-  border-bottom: 1px solid var(--color-border);
+  padding: 15px 18px 8px;
 }
 
 .popoverHeader h2 {
-  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.popoverHeader a {
+  color: var(--color-accent);
   font-size: 13px;
   font-weight: 600;
 }
 
-.popoverHeader > span {
-  color: var(--color-accent);
-  font-size: 10px;
-}
-
-.notificationList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.notificationItem {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 15px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.notificationItem:last-child {
-  border-bottom: 0;
-}
-
-.notificationItem strong,
-.notificationItem small,
-.profileSummary strong,
-.profileSummary small {
-  display: block;
-}
-
-.notificationItem strong,
-.profileSummary strong {
-  color: var(--color-text-primary);
-  font-size: 11px;
-  font-weight: 550;
-}
-
-.notificationItem small,
-.profileSummary small {
-  margin-top: 4px;
-  color: var(--color-text-secondary);
-  font-size: 9px;
-}
-
-.unreadDot,
-.readDot {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 auto;
-  margin-top: 3px;
-  border-radius: 50%;
-}
-
-.unreadDot {
-  background: var(--color-accent);
-}
-
-.readDot {
-  background: var(--color-border);
+.popoverBody {
+  max-height: 60vh;
+  padding: 0 8px 8px;
+  overflow-y: auto;
 }
 
 .profileSummary {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 15px;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.placeholder {
-  margin: 0;
-  padding: 12px 15px 15px;
-  border-top: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-  font-size: 10px;
-  line-height: 1.5;
+.profileSummary > span:last-child {
+  min-width: 0;
 }
 
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+.profileSummary strong,
+.profileSummary small {
+  display: block;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-@media (max-width: 780px) and (min-width: 641px) {
-  .breadcrumb {
-    display: none;
-  }
+.profileSummary small {
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+}
 
-  .search {
-    width: min(180px, 30vw);
+.menu {
+  display: grid;
+  padding: 8px;
+}
+
+.menu a,
+.menu button {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 11px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.menu a:hover,
+.menu button:hover {
+  background: var(--hover);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-6px);
+  }
+}
+
+@media (max-width: 1100px) {
+  .topbar {
+    padding: 0 20px;
   }
 }
 
 @media (max-width: 640px) {
   .topbar {
-    position: sticky;
-    z-index: 10;
-    top: 0;
-    height: 58px;
-    gap: 8px;
-    padding: 0 12px;
-  }
-
-  .mobileBrand {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 7px;
-  }
-
-  .menuButton {
-    width: 34px;
-    min-height: 34px;
-    margin-left: -7px;
-  }
-
-  .brandMark {
-    display: grid;
-    width: 20px;
-    height: 20px;
-    flex: 0 0 auto;
-    place-items: center;
-    border-radius: 6px;
-    background: var(--color-accent-soft);
-    color: var(--color-accent);
-    font-size: 11px;
-    font-weight: 700;
-  }
-
-  .mobileWorkspace {
-    overflow: hidden;
-    font-size: 12px;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 10px 14px;
   }
 
   .breadcrumb {
     display: none;
   }
 
-  .actions {
-    gap: 1px;
-  }
-
-  .search {
-    width: clamp(34px, 10vw, 44px);
-    height: 34px;
-    justify-content: center;
-    margin-right: 0;
-    padding: 0 8px;
-  }
-
-  .themeControl {
-    height: 34px;
-    gap: 3px;
-    padding: 0 5px;
-    font-size: 12px;
-  }
-
-  .themeControl select {
-    max-width: 58px;
-    font-size: 10px;
-  }
-
-  .search input {
-    width: 0;
-    opacity: 0;
-  }
-
-  .search > button:first-of-type {
-    display: grid;
-    width: 20px;
-    height: 28px;
-    flex: 0 0 auto;
-    place-items: center;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font-size: 16px;
-  }
-
-  .search > svg:first-child {
-    display: none;
-  }
-
-  .search:focus-within {
-    position: absolute;
-    right: 110px;
-    left: 95px;
-    width: auto;
-    justify-content: flex-start;
-    background: var(--color-surface);
-  }
-
-  .search:focus-within input {
-    width: 100%;
-    opacity: 1;
-  }
-
-  .search :global([role="listbox"]) {
-    right: -110px;
-    left: auto;
-    width: min(380px, calc(100vw - 24px));
+  .mobileBrand {
+    display: flex;
     min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
   }
 
-  .iconButton {
-    width: 34px;
-    min-height: 34px;
+  .mobileWorkspace {
+    overflow: hidden;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .profile {
-    width: 27px;
-    height: 27px;
+  .topbar .search {
+    width: 100%;
+    order: 1;
   }
 
   .popover {
-    top: calc(100% + 8px);
-    right: 12px;
+    right: 0;
   }
 }

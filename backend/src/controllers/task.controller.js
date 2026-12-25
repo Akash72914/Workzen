@@ -5,13 +5,23 @@ import {
     getTaskById,
     updateTask,
 } from "../services/task.service.js";
+import { HttpError } from "../utils/errors.js";
 
 export const createTaskController = async (req, res) => {
     try {
         const workspaceId = req.params.workspaceId;
         const projectId = req.params.projectId;
         const userId = req.user.id;
-        const { title, description, priority, assigneeId, dueDate } = req.body;
+        const {
+            title,
+            description,
+            status,
+            priority,
+            assigneeId,
+            startDate,
+            dueDate,
+            labels,
+        } = req.body;
 
         const task = await createTask({
             workspaceId,
@@ -19,9 +29,12 @@ export const createTaskController = async (req, res) => {
             userId,
             title,
             description,
+            status,
             priority,
             assigneeId,
+            startDate,
             dueDate,
+            labels,
         });
 
         return res.status(201).json({
@@ -30,6 +43,12 @@ export const createTaskController = async (req, res) => {
             task: task,
         });
     } catch (error) {
+        if (error instanceof HttpError) {
+            return res
+                .status(error.status)
+                .json({ success: false, message: error.message });
+        }
+
         console.error("Task creation error:", error);
 
         if (error.message === "Project not found") {
@@ -109,8 +128,16 @@ export const updateTaskController = async (req, res) => {
         const projectId = req.params.projectId;
         const taskId = req.params.taskId;
         const userId = req.user.id;
-        const { title, description, status, priority, assigneeId, dueDate } =
-            req.body;
+        const {
+            title,
+            description,
+            status,
+            priority,
+            assigneeId,
+            startDate,
+            dueDate,
+            labels,
+        } = req.body;
 
         const updatedTask = await updateTask({
             workspaceId,
@@ -122,7 +149,9 @@ export const updateTaskController = async (req, res) => {
             status,
             priority,
             assigneeId,
+            startDate,
             dueDate,
+            labels,
         });
 
         return res.status(200).json({
@@ -131,6 +160,12 @@ export const updateTaskController = async (req, res) => {
             task: updatedTask,
         });
     } catch (error) {
+        if (error instanceof HttpError) {
+            return res
+                .status(error.status)
+                .json({ success: false, message: error.message });
+        }
+
         console.error("Task update error:", error);
 
         if (error.message === "Project not found") {
@@ -167,6 +202,7 @@ export const deleteTaskController = async (req, res) => {
             workspaceId,
             projectId,
             taskId,
+            userId: req.user.id,
         });
 
         return res.status(200).json({

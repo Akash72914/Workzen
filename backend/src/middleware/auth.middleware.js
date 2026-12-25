@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import prisma from "../config/prisma.js";
+import { verifyToken } from "../utils/jwt.js";
 
 export const authUser = async (req, res, next) => {
   try {
@@ -11,9 +12,7 @@ export const authUser = async (req, res, next) => {
         .json({ success: false, message: "Authentication required" });
     }
 
-    const tokenDecode = jwt.verify(token, process.env.JWT_SECRET);
-
-    const { userId } = tokenDecode;
+    const { userId, tokenVersion = 0 } = verifyToken(token);
 
     const user = await prisma.user.findUnique({
       where: {
@@ -23,20 +22,31 @@ export const authUser = async (req, res, next) => {
         id: true,
         name: true,
         email: true,
+        createdAt: true,
+        tokenVersion: true,
       },
     });
 
-    if (!user) {
+    // The version changes with the password, which ends every older session.
+    if (!user || user.tokenVersion !== tokenVersion) {
       return res
         .status(401)
         .json({ success: false, message: "Authentication failed" });
     }
 
-    req.user = user;
+    const { tokenVersion: _tokenVersion, ...safeUser } = user;
+
+    req.user = safeUser;
 
     next();
   } catch (error) {
-    console.log("Authentication error:", error);
-    res.status(401).json({ success: false, message: "Authentication failed" });
+    if (error instanceof jwt.JsonWebTokenError) {
+      return res
+        .status(401)
+        .json({ success: false, message: "Authentication failed" });
+    }
+
+    // A database outage must not look like an expired session.
+    next(error);
   }
 };

@@ -1,0 +1,53 @@
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 36px 20px;
+  text-align: center;
+}
+
+.icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 8px;
+  place-items: center;
+  border-radius: 18px;
+  color: var(--color-accent);
+  font-size: 22px;
+}
+
+.empty :is(h1, h3) {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.empty p {
+  max-width: 380px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.empty button,
+.empty a {
+  margin-top: 12px;
+}
+
+.loading {
+  display: grid;
+  gap: 10px;
+}
+
+.skeleton {
+  height: 54px;
+  border-radius: var(--radius-row);
+  background: var(--glass-well);
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
+}

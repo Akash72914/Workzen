@@ -1,0 +1,58 @@
+.badge {
+  --tone: var(--color-text-secondary);
+
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 23px;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 11%, transparent);
+  /* A little of the text colour keeps the contrast above 4.5:1 on every surface. */
+  color: color-mix(in srgb, var(--tone) 72%, var(--color-text-primary));
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand {
+  --tone: var(--color-accent);
+}
+
+.accent {
+  --tone: var(--color-project-violet);
+}
+
+.teal {
+  --tone: var(--color-project-teal);
+}
+
+.success {
+  --tone: var(--color-success);
+}
+
+.warning {
+  --tone: var(--color-warning);
+}
+
+.danger {
+  --tone: var(--color-danger);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}

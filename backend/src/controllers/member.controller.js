@@ -15,6 +15,7 @@ export const addMemberController = async (req, res) => {
             workspaceId,
             email,
             role,
+            actorId: req.user.id,
         });
 
         return res.status(201).json({
@@ -119,6 +120,7 @@ export const removeMemberController = async (req, res) => {
         const removedMember = await removeWorkspaceMember({
             workspaceId,
             memberId,
+            actorId: req.user.id,
         });
 
         return res.status(200).json({

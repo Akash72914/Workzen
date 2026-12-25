@@ -1,0 +1,89 @@
+.field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.field label span {
+  color: var(--color-danger);
+}
+
+.field small {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.field small.error {
+  color: var(--color-danger);
+}
+
+.control {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--glass-well);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  transition:
+    border-color 200ms var(--ease-spring),
+    box-shadow 200ms var(--ease-spring);
+}
+
+.control::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.control:hover:not(:disabled) {
+  border-color: var(--color-control-border);
+}
+
+.control:focus-visible {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  outline: none;
+}
+
+.control[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.control:disabled,
+.control[readonly] {
+  cursor: default;
+  opacity: 0.8;
+}
+
+textarea.control {
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.compact {
+  width: auto;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 420px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

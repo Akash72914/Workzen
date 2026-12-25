@@ -1,6 +1,89 @@
 import prisma from "../config/prisma.js";
 import { createActivity } from "./activity.service.js";
 import { createNotification } from "./notification.service.js";
+import { accessibleProjects } from "../utils/access.js";
+import { assertDateOrder, toDate } from "../utils/dates.js";
+
+const taskSelect = {
+    id: true,
+    title: true,
+    description: true,
+    status: true,
+    priority: true,
+    startDate: true,
+    dueDate: true,
+    projectId: true,
+    assigneeId: true,
+    createdAt: true,
+    updatedAt: true,
+    assignee: {
+        select: {
+            id: true,
+            name: true,
+            email: true,
+        },
+    },
+    labels: {
+        select: {
+            label: {
+                select: {
+                    id: true,
+                    name: true,
+                    color: true,
+                },
+            },
+        },
+    },
+    _count: {
+        select: {
+            comments: true,
+        },
+    },
+};
+
+const formatTask = ({ labels, _count, ...task }) => ({
+    ...task,
+    labels: labels
+        .map(({ label }) => label)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    commentCount: _count.comments,
+});
+
+// Named after the design tokens the frontend maps them to.
+const LABEL_COLORS = ["indigo", "teal", "amber", "violet"];
+
+const labelColor = (name) =>
+    LABEL_COLORS[
+        [...name].reduce((total, letter) => total + letter.codePointAt(0), 0) %
+            LABEL_COLORS.length
+    ];
+
+// Replaces the labels of a task, creating project labels that do not exist yet.
+const setTaskLabels = async (tx, { projectId, taskId, names }) => {
+    await tx.label.createMany({
+        data: names.map((name) => ({ projectId, name, color: labelColor(name) })),
+        skipDuplicates: true,
+    });
+
+    const labels = await tx.label.findMany({
+        where: { projectId, name: { in: names } },
+        select: { id: true },
+    });
+
+    await tx.taskLabel.deleteMany({ where: { taskId } });
+    await tx.taskLabel.createMany({
+        data: labels.map((label) => ({ taskId, labelId: label.id })),
+    });
+};
+
+const notifyAssignee = (tx, task) =>
+    createNotification({
+        userId: task.assigneeId,
+        type: "TASK_ASSIGNED",
+        title: "Task Assigned",
+        message: `You have been assigned to the task "${task.title}".`,
+        db: tx,
+    });
 
 export const createTask = async ({
     workspaceId,
@@ -8,9 +91,12 @@ export const createTask = async ({
     userId,
     title,
     description,
+    status,
     priority,
     assigneeId,
+    startDate,
     dueDate,
+    labels = [],
 }) => {
     const project = await prisma.project.findFirst({
         where: {
@@ -42,37 +128,35 @@ export const createTask = async ({
         }
     }
 
+    const start = toDate(startDate);
+    const due = toDate(dueDate);
+
+    assertDateOrder(start, due);
+
     return prisma.$transaction(async (tx) => {
-        const task = await tx.task.create({
+        const { id } = await tx.task.create({
             data: {
                 title,
                 description,
+                status,
                 priority,
-                dueDate: dueDate ? new Date(dueDate) : null,
+                startDate: start,
+                dueDate: due,
                 projectId,
-                // createdById: userId,
                 assigneeId: assigneeId || null,
             },
             select: {
                 id: true,
-                title: true,
-                description: true,
-                status: true,
-                priority: true,
-                dueDate: true,
-                projectId: true,
-                assigneeId: true,
-                createdAt: true,
-                updatedAt: true,
-                assignee: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true,
-                    },
-                },
             },
         });
+
+        if (labels.length > 0) {
+            await setTaskLabels(tx, { projectId, taskId: id, names: labels });
+        }
+
+        const task = formatTask(
+            await tx.task.findUnique({ where: { id }, select: taskSelect }),
+        );
 
         await createActivity({
             userId,
@@ -84,6 +168,10 @@ export const createTask = async ({
             },
             db: tx,
         });
+
+        if (task.assigneeId && task.assigneeId !== userId) {
+            await notifyAssignee(tx, task);
+        }
 
         return task;
     });
@@ -108,29 +196,90 @@ export const getProjectTasks = async ({ workspaceId, projectId }) => {
         where: {
             projectId,
         },
-        select: {
-            id: true,
-            title: true,
-            description: true,
-            status: true,
-            priority: true,
-            dueDate: true,
-            createdAt: true,
-            updatedAt: true,
-            assignee: {
-                select: {
-                    id: true,
-                    name: true,
-                    email: true,
-                },
-            },
-        },
+        select: taskSelect,
         orderBy: {
             createdAt: "desc",
         },
     });
 
-    return tasks;
+    return tasks.map(formatTask);
+};
+
+const TASK_ORDER = {
+    dueDate: [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+    priority: [{ priority: "desc" }, { createdAt: "desc" }],
+    recent: [{ createdAt: "desc" }],
+};
+
+// Tasks across every project the member can open. Archived projects are left
+// out, because nobody is expected to work on them.
+export const getWorkspaceTasks = async ({
+    workspaceId,
+    userId,
+    workspaceRole,
+    assigneeId,
+    status,
+    priority,
+    search,
+    dueFrom,
+    dueTo,
+    sort = "dueDate",
+    page,
+    limit,
+}) => {
+    const contains = { contains: search, mode: "insensitive" };
+
+    const where = {
+        project: {
+            ...accessibleProjects({ workspaceId, userId, workspaceRole }),
+            status: { not: "ARCHIVED" },
+        },
+        ...(assigneeId && { assigneeId }),
+        ...(status && { status }),
+        ...(priority && { priority }),
+        ...((dueFrom || dueTo) && {
+            dueDate: {
+                ...(dueFrom && { gte: new Date(dueFrom) }),
+                ...(dueTo && { lte: new Date(`${dueTo}T23:59:59.999Z`) }),
+            },
+        }),
+        ...(search && {
+            OR: [
+                { title: contains },
+                { description: contains },
+                { project: { name: contains } },
+            ],
+        }),
+    };
+
+    const [tasks, total] = await prisma.$transaction([
+        prisma.task.findMany({
+            where,
+            select: {
+                ...taskSelect,
+                project: {
+                    select: {
+                        id: true,
+                        name: true,
+                    },
+                },
+            },
+            orderBy: [...TASK_ORDER[sort], { id: "asc" }],
+            skip: (page - 1) * limit,
+            take: limit,
+        }),
+        prisma.task.count({ where }),
+    ]);
+
+    return {
+        tasks: tasks.map(formatTask),
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit),
+        },
+    };
 };
 
 export const getTaskById = async ({ workspaceId, projectId, taskId }) => {
@@ -153,30 +302,14 @@ export const getTaskById = async ({ workspaceId, projectId, taskId }) => {
             id: taskId,
             projectId,
         },
-        select: {
-            id: true,
-            title: true,
-            description: true,
-            status: true,
-            priority: true,
-            dueDate: true,
-            createdAt: true,
-            updatedAt: true,
-            assignee: {
-                select: {
-                    id: true,
-                    name: true,
-                    email: true,
-                },
-            },
-        },
+        select: taskSelect,
     });
 
     if (!task) {
         throw new Error("Task not found");
     }
 
-    return task;
+    return formatTask(task);
 };
 
 export const updateTask = async ({
@@ -189,7 +322,9 @@ export const updateTask = async ({
     status,
     priority,
     assigneeId,
+    startDate,
     dueDate,
+    labels,
 }) => {
     const project = await prisma.project.findFirst({
         where: {
@@ -217,6 +352,7 @@ export const updateTask = async ({
             status: true,
             priority: true,
             assigneeId: true,
+            startDate: true,
             dueDate: true,
         },
     });
@@ -225,7 +361,7 @@ export const updateTask = async ({
         throw new Error("Task not found");
     }
 
-    if (assigneeId !== undefined && assigneeId !== null) {
+    if (assigneeId && assigneeId !== task.assigneeId) {
         const assignee = await prisma.projectMember.findFirst({
             where: {
                 userId: assigneeId,
@@ -258,36 +394,32 @@ export const updateTask = async ({
     if (assigneeId !== undefined) {
         data.assigneeId = assigneeId;
     }
+    if (startDate !== undefined) {
+        data.startDate = toDate(startDate);
+    }
     if (dueDate !== undefined) {
-        data.dueDate = dueDate === null ? null : new Date(dueDate);
+        data.dueDate = toDate(dueDate);
     }
 
+    assertDateOrder(
+        data.startDate === undefined ? task.startDate : data.startDate,
+        data.dueDate === undefined ? task.dueDate : data.dueDate,
+    );
+
     return prisma.$transaction(async (tx) => {
-        const updatedTask = await tx.task.update({
-            where: {
-                id: taskId,
-            },
-            data,
-            select: {
-                id: true,
-                title: true,
-                description: true,
-                status: true,
-                priority: true,
-                dueDate: true,
-                projectId: true,
-                assigneeId: true,
-                createdAt: true,
-                updatedAt: true,
-                assignee: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true,
-                    },
+        if (labels !== undefined) {
+            await setTaskLabels(tx, { projectId, taskId, names: labels });
+        }
+
+        const updatedTask = formatTask(
+            await tx.task.update({
+                where: {
+                    id: taskId,
                 },
-            },
-        });
+                data,
+                select: taskSelect,
+            }),
+        );
 
         const activities = [];
 
@@ -334,18 +466,16 @@ export const updateTask = async ({
             });
         }
 
-        const oldDueDate = task.dueDate?.getTime() ?? null;
-        const newDueDate = updatedTask.dueDate?.getTime() ?? null;
+        for (const field of ["startDate", "dueDate"]) {
+            const oldValue = task[field]?.toISOString() ?? null;
+            const newValue = updatedTask[field]?.toISOString() ?? null;
 
-        if (oldDueDate !== newDueDate) {
-            activities.push({
-                action: "UPDATED",
-                metadata: {
-                    field: "dueDate",
-                    oldValue: task.dueDate?.toISOString() ?? null,
-                    newValue: updatedTask.dueDate?.toISOString() ?? null,
-                },
-            });
+            if (oldValue !== newValue) {
+                activities.push({
+                    action: "UPDATED",
+                    metadata: { field, oldValue, newValue },
+                });
+            }
         }
 
         if (task.assigneeId !== updatedTask.assigneeId) {
@@ -374,13 +504,7 @@ export const updateTask = async ({
             updatedTask.assigneeId !== null &&
             updatedTask.assigneeId !== userId
         ) {
-            await createNotification({
-                userId: updatedTask.assigneeId,
-                type: "TASK_ASSIGNED",
-                title: "Task Assigned",
-                message: `You have been assigned to the "${updatedTask.title}".`,
-                db: tx,
-            });
+            await notifyAssignee(tx, updatedTask);
         }
 
         if (
@@ -392,7 +516,7 @@ export const updateTask = async ({
                 userId: updatedTask.assigneeId,
                 type: "TASK_STATUS_CHANGED",
                 title: "Task Status Updated",
-                message: `The status of task changed from "${task.status}" to "${updatedTask.status}"`,
+                message: `"${updatedTask.title}" moved from ${task.status} to ${updatedTask.status}.`,
                 db: tx,
             });
         }
@@ -401,7 +525,12 @@ export const updateTask = async ({
     });
 };
 
-export const deleteTask = async ({ workspaceId, projectId, taskId }) => {
+export const deleteTask = async ({
+    workspaceId,
+    projectId,
+    taskId,
+    userId,
+}) => {
     const project = await prisma.project.findFirst({
         where: {
             id: projectId,
@@ -430,11 +559,23 @@ export const deleteTask = async ({ workspaceId, projectId, taskId }) => {
         throw new Error("Task not found");
     }
 
-    const deletedTask = await prisma.task.delete({
-        where: {
-            id: taskId,
-        },
-    });
+    return prisma.$transaction(async (tx) => {
+        const deletedTask = await tx.task.delete({
+            where: {
+                id: taskId,
+            },
+        });
 
-    return deletedTask;
+        // Recorded on the project, because the task itself is gone.
+        await createActivity({
+            userId,
+            action: "DELETED",
+            entityId: projectId,
+            entityType: "PROJECT",
+            metadata: { taskTitle: deletedTask.title },
+            db: tx,
+        });
+
+        return deletedTask;
+    });
 };

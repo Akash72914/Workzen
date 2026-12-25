@@ -1,25 +1,30 @@
 import "./globals.css";
 
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { ToastProvider } from "@/components/providers/ToastProvider";
+import { AuthProvider } from "@/context/AuthContext";
 
 export const metadata = {
-    title: "Workzen | Project management",
+    title: { default: "Workzen | Project management", template: "%s | Workzen" },
     description: "A calmer way to move your team’s work forward.",
 };
 
 const themeBootstrap = `
   try {
-    var savedPreference = localStorage.getItem("workzen-theme");
-    var systemPrefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    var preference = savedPreference === "light" || savedPreference === "dark" || savedPreference === "system"
-      ? savedPreference
-      : "system";
-    document.documentElement.dataset.themePreference = preference;
-    document.documentElement.dataset.theme = preference === "system"
-      ? systemPrefersDark ? "dark" : "light"
-      : preference;
+    var savedTheme = localStorage.getItem("workzen-theme");
+    // Until someone uses the switch, start with the theme of their device.
+    document.documentElement.dataset.theme = savedTheme === "light" || savedTheme === "dark"
+      ? savedTheme
+      : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   } catch (error) {
     document.documentElement.dataset.theme = "light";
+  }
+  try {
+    // Earlier versions kept demo projects and tasks in the browser.
+    localStorage.removeItem("workzen-projects");
+    localStorage.removeItem("workzen-tasks");
+  } catch (error) {
+    // Storage is blocked, so there is nothing to remove.
   }
 `;
 
@@ -30,7 +35,11 @@ export default function RootLayout({ children }) {
                 <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
             </head>
             <body>
-                <ThemeProvider>{children}</ThemeProvider>
+                <ThemeProvider>
+                    <ToastProvider>
+                        <AuthProvider>{children}</AuthProvider>
+                    </ToastProvider>
+                </ThemeProvider>
             </body>
         </html>
     );

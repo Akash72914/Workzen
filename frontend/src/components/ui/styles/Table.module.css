@@ -1,0 +1,80 @@
+.wrapper {
+  overflow-x: auto;
+  padding: 6px;
+  border-radius: var(--radius-card);
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.table th {
+  padding: 12px 14px;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 12px 14px;
+  border-top: 1px solid var(--color-border);
+  font-size: 13.5px;
+  vertical-align: middle;
+  transition: background-color 200ms var(--ease-spring);
+}
+
+.table tbody tr:hover td {
+  background: var(--hover);
+}
+
+.table tbody tr:hover td:first-child {
+  border-radius: 12px 0 0 12px;
+}
+
+.table tbody tr:hover td:last-child {
+  border-radius: 0 12px 12px 0;
+}
+
+@media (max-width: 760px) {
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+  }
+
+  .table thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .table tr {
+    padding: 10px 8px;
+  }
+
+  .table tr + tr {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .table td {
+    display: flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 5px 6px;
+    border: 0;
+  }
+
+  .table td[data-label]::before {
+    flex: 0 0 auto;
+    color: var(--color-text-muted);
+    content: attr(data-label);
+    font-size: 12px;
+  }
+
+  .table tbody tr:hover td {
+    background: transparent;
+  }
+}

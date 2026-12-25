@@ -1,0 +1,88 @@
+.wrapper {
+  display: grid;
+  gap: 8px;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.list {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 10px;
+  border-radius: var(--radius-row);
+  transition: background-color 200ms var(--ease-spring);
+}
+
+.list li:hover {
+  background: var(--hover);
+}
+
+.list .unread {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+
+.icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.list div {
+  min-width: 0;
+  flex: 1;
+}
+
+.list strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.list p {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.list time {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.mark {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.mark::after {
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  content: "";
+}
+
+.mark:hover {
+  background: var(--hover);
+}

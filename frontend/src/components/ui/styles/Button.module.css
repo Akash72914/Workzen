@@ -1,35 +1,61 @@
 .button {
   display: inline-flex;
-  min-height: 38px;
+  min-height: 40px;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 0 14px;
+  padding: 0 18px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 999px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 200ms var(--ease-spring),
+    box-shadow 200ms var(--ease-spring),
+    filter 200ms var(--ease-spring),
+    transform 200ms var(--ease-spring);
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.small {
+  min-height: 32px;
+  padding: 0 13px;
+  font-size: 12.5px;
+}
+
+.icon {
+  width: 36px;
+  min-height: 36px;
+  flex: 0 0 auto;
+  padding: 0;
+  font-size: 16px;
 }
 
 .primary {
-  background: var(--color-accent);
+  background: var(--brand-gradient);
+  box-shadow: 0 6px 18px rgb(84 87 224 / 28%);
   color: #fff;
 }
 
-.primary:hover {
-  filter: brightness(0.96);
+.primary:hover:not(:disabled) {
+  box-shadow: 0 8px 24px rgb(84 87 224 / 40%);
+  filter: brightness(1.07);
 }
 
 .secondary {
   border-color: var(--color-border);
-  background: var(--color-surface);
+  background: var(--glass-strong);
+  box-shadow: var(--glass-highlight);
   color: var(--color-text-primary);
-}
-
-.secondary:hover {
-  background: var(--color-surface-subtle);
 }
 
 .ghost {
@@ -37,17 +63,32 @@
   color: var(--color-text-secondary);
 }
 
-.ghost:hover {
-  background: var(--color-surface-subtle);
+.secondary:hover:not(:disabled),
+.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--glass-strong));
   color: var(--color-text-primary);
 }
 
-.iconOnly {
-  width: 38px;
-  padding: 0;
+.danger {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  color: var(--color-danger);
 }
 
-.button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
+.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-danger) 20%, transparent);
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

@@ -1,23 +1,19 @@
-
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { usePathname } from "next/navigation";
-import { dashboardData } from "@/data/dashboard";
-import { useTheme } from "@/components/providers/ThemeProvider";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { FullPageState } from "@/components/auth/FullPageState";
+import { WorkspaceDialog } from "@/components/workspace/WorkspaceDialog";
+import { WorkspaceWelcome } from "@/components/workspace/WorkspaceWelcome";
+import { useWorkspace } from "@/context/WorkspaceContext";
+import { useApi } from "@/hooks/useApi";
+import { getUnreadCount } from "@/services/notification.service";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import styles from "./styles/DashboardShell.module.css";
 
 const DashboardShellContext = createContext(null);
+const REFRESH_INTERVAL = 60_000;
 
 export function useDashboardShell() {
   const context = useContext(DashboardShellContext);
@@ -30,19 +26,36 @@ export function useDashboardShell() {
 }
 
 export function DashboardShell({ children }) {
-  const { preference, setPreference, theme } = useTheme();
-
-  const [search, setSearch] = useState("");
+  const { error, loading, reload, selectWorkspace, workspace, workspaces } = useWorkspace();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [tasks, setTasks] = useState(dashboardData.tasks);
-  const [workspaceId, setWorkspaceId] = useState(dashboardData.workspace.id);
-
+  const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const menuButtonRef = useRef(null);
   const pathname = usePathname() || "/";
+  const router = useRouter();
 
-  const workspace =
-    dashboardData.workspaces.find((item) => item.id === workspaceId) ||
-    dashboardData.workspace;
+  // The API has no push channel, so the counter refreshes on every navigation,
+  // when the tab is focused again, and once a minute.
+  const [tick, setTick] = useState(0);
+  const { data: unreadCount, reload: refreshUnread } = useApi("unread", getUnreadCount);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") setTick((current) => current + 1);
+    };
+    const timer = setInterval(refresh, REFRESH_INTERVAL);
+    window.addEventListener("focus", refresh);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+
+  const [lastRefresh, setLastRefresh] = useState(`${pathname}:${tick}`);
+  if (lastRefresh !== `${pathname}:${tick}`) {
+    setLastRefresh(`${pathname}:${tick}`);
+    refreshUnread();
+  }
 
   useEffect(() => {
     if (!sidebarOpen) return undefined;
@@ -60,67 +73,21 @@ export function DashboardShell({ children }) {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [sidebarOpen]);
 
-  const searchResults = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    if (!query) return [];
-
-    const projects = dashboardData.projects
-      .filter((project) => project.name.toLowerCase().includes(query))
-      .map((project) => ({
-        id: project.id,
-        targetId: `project-${project.id}`,
-        type: "Project",
-        title: project.name,
-        detail: `${project.category} · ${project.status}`,
-      }));
-
-    const matchingTasks = tasks
-      .filter((task) => task.title.toLowerCase().includes(query))
-      .map((task) => ({
-        id: task.id,
-        targetId: `task-${task.id}`,
-        type: "Task",
-        title: task.title,
-        detail: task.project,
-      }));
-
-    return [...projects, ...matchingTasks].slice(0, 8);
-  }, [search, tasks]);
-
-  const handleTaskChange = useCallback((taskId) => {
-    setTasks((currentTasks) =>
-      currentTasks.map((task) =>
-        task.id === taskId
-          ? { ...task, completed: !task.completed }
-          : task,
-      ),
-    );
-  }, []);
+  if (loading) return <FullPageState loading />;
+  if (error && !workspace) return <FullPageState onRetry={reload} />;
+  if (!workspace) return <WorkspaceWelcome />;
 
   function handleNavigation() {
-    setSidebarOpen(false);
+    if (!sidebarOpen) return;
 
-    if (window.matchMedia("(max-width: 640px)").matches) {
-      window.requestAnimationFrame(() =>
-        document.getElementById("main-content")?.focus(),
-      );
-    }
+    setSidebarOpen(false);
+    window.requestAnimationFrame(() => document.getElementById("main-content")?.focus());
   }
 
-  function handleSearchResult(result) {
-    setSearch("");
-
-    window.requestAnimationFrame(() => {
-      const target = document.getElementById(result.targetId);
-
-      target?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-
-      target?.focus({ preventScroll: true });
-    });
+  function handleWorkspaceChange(workspaceId) {
+    selectWorkspace(workspaceId);
+    // A project page belongs to the workspace that was just left.
+    if (pathname.startsWith("/projects/")) router.push("/projects");
   }
 
   function closeSidebar() {
@@ -128,53 +95,52 @@ export function DashboardShell({ children }) {
     menuButtonRef.current?.focus();
   }
 
-  const contextValue = {
-    search,
-    tasks,
-    handleTaskChange,
-  };
-
   return (
-    <div className={styles.shell} data-theme={theme}>
-      <Sidebar
-        isMobileOpen={sidebarOpen}
-        onClose={closeSidebar}
-        onNavigate={handleNavigation}
-        onWorkspaceChange={setWorkspaceId}
-        pathname={pathname}
-        workspace={workspace}
-      />
-
-      <div className={styles.workspace}>
-        <TopBar
-          isMenuOpen={sidebarOpen}
-          menuButtonRef={menuButtonRef}
-          onMenuClick={() => setSidebarOpen((isOpen) => !isOpen)}
-          onResultSelect={handleSearchResult}
-          onSearchChange={setSearch}
-          onThemePreferenceChange={setPreference}
-          results={searchResults}
-          search={search}
-          preference={preference}
-          theme={theme}
+    <DashboardShellContext.Provider value={{ refreshUnread, unreadCount: unreadCount ?? 0 }}>
+      <a className={styles.skipLink} href="#main-content">
+        Skip to content
+      </a>
+      <div className={styles.shell}>
+        <Sidebar
+          isMobileOpen={sidebarOpen}
+          onClose={closeSidebar}
+          onCreateWorkspace={() => setCreatingWorkspace(true)}
+          onNavigate={handleNavigation}
+          onWorkspaceChange={handleWorkspaceChange}
+          pathname={pathname}
+          unreadCount={unreadCount ?? 0}
           workspace={workspace}
+          workspaces={workspaces}
         />
 
-        <main className={styles.main} id="main-content" tabIndex={-1}>
-          <DashboardShellContext.Provider value={contextValue}>
-            {children}
-          </DashboardShellContext.Provider>
-        </main>
+        <div className={styles.workspace}>
+          <TopBar
+            isMenuOpen={sidebarOpen}
+            key={workspace.id}
+            menuButtonRef={menuButtonRef}
+            onMenuClick={() => setSidebarOpen((isOpen) => !isOpen)}
+            pathname={pathname}
+            workspace={workspace}
+          />
+
+          <main className={styles.main} id="main-content" tabIndex={-1}>
+            <div className="page-enter" key={`${workspace.id}:${pathname}`}>
+              {children}
+            </div>
+          </main>
+        </div>
+
+        {sidebarOpen && (
+          <button
+            aria-label="Close navigation menu"
+            className={styles.scrim}
+            onClick={closeSidebar}
+            type="button"
+          />
+        )}
       </div>
 
-      {sidebarOpen && (
-        <button
-          aria-label="Close navigation menu"
-          className={styles.scrim}
-          onClick={closeSidebar}
-          type="button"
-        />
-      )}
-    </div>
+      {creatingWorkspace && <WorkspaceDialog onClose={() => setCreatingWorkspace(false)} />}
+    </DashboardShellContext.Provider>
   );
 }

@@ -1,60 +1,62 @@
-import styles from "./styles/KanbanCard.module.css";
+import { FiCalendar, FiMessageSquare } from "react-icons/fi";
+import { Avatar } from "@/components/ui/Avatar";
+import { Badge, LabelChips } from "@/components/ui/Badge";
+import { CompactSelect } from "@/components/ui/Field";
+import { PRIORITY, TASK_STATUS_OPTIONS } from "@/constants/options";
+import { describeDue } from "@/utils/format";
+import styles from "./styles/Kanban.module.css";
 
-export function KanbanCard({ task, onDragStart, onEdit }) {
-    return (
-        <article
-            className={styles.card}
-            draggable
-            onDragStart={(event) => onDragStart(event, task)}
-        >
-            <div className={styles.topRow}>
-                <span className={`${styles.priority} ${styles[task.priority]}`}>
-                    {task.priority}
-                </span>
+export function KanbanCard({ canWrite, onOpen, onStatusChange, task }) {
+  const due = describeDue(task);
 
-                <button
-                    type="button"
-                    className={styles.editButton}
-                    onClick={() => onEdit(task)}
-                    aria-label={`Edit ${task.title}`}
-                    draggable={false}
-                >
-                    Edit
-                </button>
-            </div>
+  return (
+    <article
+      className={`glass lift ${styles.card}`}
+      draggable={canWrite}
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", task.id);
+      }}
+    >
+      <div className={styles.row}>
+        <Badge tone={PRIORITY[task.priority].tone}>{PRIORITY[task.priority].label}</Badge>
+        {task.commentCount > 0 && (
+          <span aria-label={`${task.commentCount} comments`} className={styles.meta} role="img">
+            <FiMessageSquare aria-hidden="true" /> {task.commentCount}
+          </span>
+        )}
+      </div>
 
-            <h4 className={styles.title}>{task.title}</h4>
+      <h3>
+        <button onClick={() => onOpen(task)} type="button">{task.title}</button>
+      </h3>
+      {task.description && <p className={styles.description}>{task.description}</p>}
+      <LabelChips labels={task.labels} />
 
-            {task.description && (
-                <p className={styles.description}>{task.description}</p>
-            )}
+      <div className={styles.row}>
+        <span className={`${styles.meta} ${styles[due.tone]}`}>
+          <FiCalendar aria-hidden="true" /> {due.label}
+        </span>
+        {task.assignee ? (
+          <>
+            <span className="sr-only">Assigned to {task.assignee.name}</span>
+            <Avatar name={task.assignee.name} size="small" />
+          </>
+        ) : (
+          <span className={styles.meta}>Unassigned</span>
+        )}
+      </div>
 
-            {task.labels?.length > 0 && (
-                <div className={styles.labels}>
-                    {task.labels.map((label) => (
-                        <span key={label} className={styles.label}>
-                            {label}
-                        </span>
-                    ))}
-                </div>
-            )}
-
-            <div className={styles.footer}>
-                <span className={styles.assignee}>
-                    {task.assignee?.initials || "—"}
-                </span>
-
-                <span className={styles.dueDate}>
-                    {task.dueDate
-                        ? new Date(
-                              `${task.dueDate}T00:00:00`,
-                          ).toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                          })
-                        : "No due date"}
-                </span>
-            </div>
-        </article>
-    );
+      {/* Dragging needs a mouse. This works with touch and the keyboard. */}
+      {canWrite && (
+        <CompactSelect
+          className={styles.move}
+          label={`Move ${task.title} to`}
+          onChange={(event) => onStatusChange(task.id, event.target.value)}
+          options={TASK_STATUS_OPTIONS}
+          value={task.status}
+        />
+      )}
+    </article>
+  );
 }

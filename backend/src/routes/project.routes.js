@@ -4,7 +4,8 @@ import {
     requireWorkspaceMember,
     requireWorkspaceRole,
 } from "../middleware/workspace.middleware.js";
-import { validateRequest } from "../middleware/validate.middleware.js";
+import { requireProjectAccess } from "../middleware/project.middleware.js";
+import { validateIdParams, validateRequest } from "../middleware/validate.middleware.js";
 import {
     createProjectValidator,
     updateProjectValidator,
@@ -18,6 +19,8 @@ import {
 } from "../controllers/project.controller.js";
 
 const projectRouter = express.Router();
+
+validateIdParams(projectRouter, "workspaceId", "projectId");
 
 projectRouter.post(
     "/:workspaceId/projects",
@@ -37,6 +40,7 @@ projectRouter.get(
     "/:workspaceId/projects/:projectId",
     authUser,
     requireWorkspaceMember,
+    requireProjectAccess(),
     getProjectController,
 );
 projectRouter.patch(

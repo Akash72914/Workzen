@@ -1,0 +1,10 @@
+.content {
+  display: grid;
+  max-width: 680px;
+  gap: 16px;
+}
+
+.muted {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}

@@ -1,12 +1,14 @@
 import prisma from "../config/prisma.js";
 import { createActivity } from "./activity.service.js";
 import { createNotification } from "./notification.service.js";
+import { isUniqueViolation } from "../utils/errors.js";
 
 export const addProjectMember = async ({
     workspaceId,
     projectId,
     userId,
     role,
+    actorId,
 }) => {
     const project = await prisma.project.findFirst({
         where: {
@@ -32,6 +34,7 @@ export const addProjectMember = async ({
         },
         select: {
             id: true,
+            user: { select: { name: true } },
         },
     });
 
@@ -52,7 +55,7 @@ export const addProjectMember = async ({
         throw new Error("User is already a member of this project");
     }
 
-    return prisma.$transaction(async (tx) => {
+    const addMember = async (tx) => {
         const member = await tx.projectMember.create({
             data: {
                 userId,
@@ -74,12 +77,13 @@ export const addProjectMember = async ({
         });
 
         await createActivity({
-            userId,
+            userId: actorId,
             action: "MEMBER_ADDED",
             entityId: projectId,
             entityType: "PROJECT",
             metadata: {
                 memberId: userId,
+                memberName: workspaceMember.user.name,
                 role,
             },
             db: tx,
@@ -94,7 +98,18 @@ export const addProjectMember = async ({
         });
 
         return member;
-    });
+    };
+
+    try {
+        return await prisma.$transaction(addMember);
+    } catch (error) {
+        // Two simultaneous requests can both pass the check above.
+        if (isUniqueViolation(error)) {
+            throw new Error("User is already a member of this project");
+        }
+
+        throw error;
+    }
 };
 
 export const getProjectMembers = async ({ projectId, workspaceId }) => {
@@ -127,6 +142,9 @@ export const getProjectMembers = async ({ projectId, workspaceId }) => {
                     email: true,
                 },
             },
+        },
+        orderBy: {
+            createdAt: "asc",
         },
     });
 
@@ -195,6 +213,7 @@ export const removeProjectMember = async ({
     workspaceId,
     projectId,
     memberId,
+    actorId,
 }) => {
     const project = await prisma.project.findFirst({
         where: {
@@ -224,23 +243,49 @@ export const removeProjectMember = async ({
         throw new Error("Project member not found");
     }
 
-    const deletedMember = await prisma.projectMember.delete({
-        where: {
-            id: memberId,
-        },
-        select: {
-            id: true,
-            role: true,
-            createdAt: true,
-            user: {
-                select: {
-                    id: true,
-                    name: true,
-                    email: true,
+    return prisma.$transaction(async (tx) => {
+        const deletedMember = await tx.projectMember.delete({
+            where: {
+                id: memberId,
+            },
+            select: {
+                id: true,
+                role: true,
+                createdAt: true,
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                    },
                 },
             },
-        },
-    });
+        });
 
-    return deletedMember;
+        // Only project members can hold tasks, so open work goes back to the pool.
+        await tx.task.updateMany({
+            where: {
+                projectId,
+                assigneeId: deletedMember.user.id,
+                status: { not: "DONE" },
+            },
+            data: {
+                assigneeId: null,
+            },
+        });
+
+        await createActivity({
+            userId: actorId,
+            action: "MEMBER_REMOVED",
+            entityId: projectId,
+            entityType: "PROJECT",
+            metadata: {
+                memberId: deletedMember.user.id,
+                memberName: deletedMember.user.name,
+            },
+            db: tx,
+        });
+
+        return deletedMember;
+    });
 };

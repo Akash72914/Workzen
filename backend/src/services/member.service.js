@@ -1,8 +1,70 @@
 import prisma from "../config/prisma.js";
 import { createActivity } from "./activity.service.js";
 import { createNotification } from "./notification.service.js";
+import { isUniqueViolation } from "../utils/errors.js";
 
-export const addWorkspaceMember = async ({ workspaceId, email, role }) => {
+// Leaving a workspace also ends every project membership inside it. Without
+// this, someone who is added back later would silently regain their old
+// projects, and open tasks would stay assigned to a person who cannot see them.
+const removeMembership = ({ member, workspaceId, actorId }) =>
+    prisma.$transaction(async (tx) => {
+        await tx.projectMember.deleteMany({
+            where: {
+                userId: member.userId,
+                project: { workspaceId },
+            },
+        });
+
+        await tx.task.updateMany({
+            where: {
+                assigneeId: member.userId,
+                status: { not: "DONE" },
+                project: { workspaceId },
+            },
+            data: {
+                assigneeId: null,
+            },
+        });
+
+        const removedMember = await tx.workspaceMember.delete({
+            where: {
+                id: member.id,
+            },
+            select: {
+                id: true,
+                role: true,
+                createdAt: true,
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                    },
+                },
+            },
+        });
+
+        await createActivity({
+            userId: actorId,
+            action: "MEMBER_REMOVED",
+            entityId: workspaceId,
+            entityType: "WORKSPACE",
+            metadata: {
+                memberId: member.userId,
+                memberName: removedMember.user.name,
+            },
+            db: tx,
+        });
+
+        return removedMember;
+    });
+
+export const addWorkspaceMember = async ({
+    workspaceId,
+    email,
+    role,
+    actorId,
+}) => {
     const user = await prisma.user.findUnique({
         where: {
             email,
@@ -47,7 +109,7 @@ export const addWorkspaceMember = async ({ workspaceId, email, role }) => {
         throw new Error("User is already a member");
     }
 
-    return prisma.$transaction(async (tx) => {
+    const addMember = async (tx) => {
         const member = await tx.workspaceMember.create({
             data: {
                 userId,
@@ -69,7 +131,7 @@ export const addWorkspaceMember = async ({ workspaceId, email, role }) => {
         });
 
         await createActivity({
-            userId,
+            userId: actorId,
             action: "MEMBER_ADDED",
             entityId: workspaceId,
             entityType: "WORKSPACE",
@@ -91,7 +153,18 @@ export const addWorkspaceMember = async ({ workspaceId, email, role }) => {
         });
 
         return member;
-    });
+    };
+
+    try {
+        return await prisma.$transaction(addMember);
+    } catch (error) {
+        // Two simultaneous requests can both pass the check above.
+        if (isUniqueViolation(error)) {
+            throw new Error("User is already a member");
+        }
+
+        throw error;
+    }
 };
 
 export const getWorkspaceMembers = async ({ workspaceId }) => {
@@ -110,6 +183,9 @@ export const getWorkspaceMembers = async ({ workspaceId }) => {
                     email: true,
                 },
             },
+        },
+        orderBy: {
+            createdAt: "asc",
         },
     });
 
@@ -171,12 +247,17 @@ export const updateMemberRole = async ({ workspaceId, memberId, role }) => {
     return updatedMember;
 };
 
-export const removeWorkspaceMember = async ({ workspaceId, memberId }) => {
+export const removeWorkspaceMember = async ({
+    workspaceId,
+    memberId,
+    actorId,
+}) => {
     const workspaceMember = await prisma.workspaceMember.findUnique({
         where: {
             id: memberId,
         },
         select: {
+            id: true,
             workspaceId: true,
             userId: true,
             workspace: {
@@ -204,25 +285,7 @@ export const removeWorkspaceMember = async ({ workspaceId, memberId }) => {
         throw new Error("Cannot remove the workspace owner");
     }
 
-    const removedMember = await prisma.workspaceMember.delete({
-        where: {
-            id: memberId,
-        },
-        select: {
-            id: true,
-            role: true,
-            createdAt: true,
-            user: {
-                select: {
-                    id: true,
-                    name: true,
-                    email: true,
-                },
-            },
-        },
-    });
-
-    return removedMember;
+    return removeMembership({ member: workspaceMember, workspaceId, actorId });
 };
 
 export const leaveWorkspace = async ({ workspaceId, userId }) => {
@@ -235,7 +298,7 @@ export const leaveWorkspace = async ({ workspaceId, userId }) => {
         },
         select: {
             id: true,
-            role: true,
+            userId: true,
             workspace: {
                 select: {
                     ownerId: true,
@@ -252,16 +315,9 @@ export const leaveWorkspace = async ({ workspaceId, userId }) => {
         throw new Error("Workspace owner cannot leave the workspace");
     }
 
-    const leftWorkspace = await prisma.workspaceMember.delete({
-        where: {
-            id: workspaceMember.id,
-        },
-        select: {
-            id: true,
-            role: true,
-            createdAt: true,
-        },
+    return removeMembership({
+        member: workspaceMember,
+        workspaceId,
+        actorId: userId,
     });
-
-    return leftWorkspace;
 };

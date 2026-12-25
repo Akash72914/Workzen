@@ -1,36 +1,72 @@
 import Link from "next/link";
-import { FiBarChart2, FiCalendar, FiCheckSquare, FiChevronDown, FiFolder, FiGrid, FiInbox, FiSettings, FiUsers, FiX } from "react-icons/fi";
-import { dashboardData } from "@/data/dashboard";
+import { FiChevronDown, FiPlus, FiX } from "react-icons/fi";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
+import { WORKSPACE_ROLES } from "@/constants/options";
+import { useAuth } from "@/context/AuthContext";
+import { getInitials } from "@/utils/format";
+import { isCurrentRoute, PRIMARY_NAVIGATION, WORKSPACE_NAVIGATION } from "./navigation";
 import styles from "./styles/Sidebar.module.css";
 
-const icons = { grid: FiGrid, folder: FiFolder, check: FiCheckSquare, calendar: FiCalendar, inbox: FiInbox };
-const workspaceIcons = [FiUsers, FiBarChart2, FiSettings];
+function NavLink({ count = 0, item, onNavigate, pathname }) {
+  const { href, icon: Icon, label } = item;
+  const isActive = isCurrentRoute(pathname, href);
 
-function isCurrentRoute(pathname, href) {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  return (
+    <Link
+      aria-current={isActive ? "page" : undefined}
+      className={`${styles.navItem} ${isActive ? styles.active : ""}`}
+      href={href}
+      onClick={onNavigate}
+      title={label}
+    >
+      <Icon aria-hidden="true" className={styles.navIcon} />
+      <span className={styles.navLabel}>{label}</span>
+      {count > 0 && (
+        <span className={`tabular ${styles.navCount}`}>
+          {count > 99 ? "99+" : count}
+          <span className="sr-only"> unread</span>
+        </span>
+      )}
+    </Link>
+  );
 }
 
-export function Sidebar({ isMobileOpen, onClose, onNavigate, onWorkspaceChange, pathname, workspace }) {
+export function Sidebar({
+  isMobileOpen,
+  onClose,
+  onCreateWorkspace,
+  onNavigate,
+  onWorkspaceChange,
+  pathname,
+  unreadCount,
+  workspace,
+  workspaces,
+}) {
+  const { user } = useAuth();
+
   return (
     <>
-      <aside aria-label="Workspace navigation" className={`${styles.sidebar} ${isMobileOpen ? styles.mobileOpen : ""}`} id="primary-navigation">
+      <aside
+        aria-label="Workspace navigation"
+        className={`glass-strong ${styles.sidebar} ${isMobileOpen ? styles.mobileOpen : ""}`}
+        id="primary-navigation"
+      >
         <div className={styles.brandRow}>
-          <a aria-label="Workzen home" className={styles.brand} href="#main-content">
-            <span aria-hidden="true" className={styles.brandMark}>W</span>
+          <Link className={styles.brand} href="/" onClick={onNavigate} title="Workzen overview">
+            <span aria-hidden="true" className={`bg-brand-gradient ${styles.brandMark}`}>W</span>
             <span className={styles.brandName}>Workzen</span>
-          </a>
-          <Button aria-label="Close navigation" className={styles.closeButton} onClick={onClose} variant="ghost">
+          </Link>
+          <Button aria-label="Close navigation" className={styles.closeButton} onClick={onClose} size="icon" variant="ghost">
             <FiX aria-hidden="true" />
           </Button>
         </div>
 
-        <label className={styles.workspaceSwitch}>
-          <span aria-hidden="true" className={styles.workspaceMark}>{workspace.initials}</span>
-          <span className={styles.workspaceText}>
+        <label className={`glass-well ${styles.workspaceSwitch}`}>
+          <span aria-hidden="true" className={styles.workspaceMark}>{getInitials(workspace.name)}</span>
+          <span aria-hidden="true" className={styles.workspaceText}>
             <span className={styles.workspaceName}>{workspace.name}</span>
-            <span className={styles.workspacePlan}>{workspace.plan}</span>
+            <span className={styles.workspacePlan}>{WORKSPACE_ROLES[workspace.role].label}</span>
           </span>
           <FiChevronDown aria-hidden="true" className={styles.chevron} />
           <select
@@ -39,72 +75,61 @@ export function Sidebar({ isMobileOpen, onClose, onNavigate, onWorkspaceChange, 
             onChange={(event) => onWorkspaceChange(event.target.value)}
             value={workspace.id}
           >
-            {dashboardData.workspaces.map((option) => (
+            {workspaces.map((option) => (
               <option key={option.id} value={option.id}>{option.name}</option>
             ))}
           </select>
         </label>
 
         <nav aria-label="Main" className={styles.primaryNav}>
-          {dashboardData.navigation.map((item) => {
-            const Icon = icons[item.icon];
-            return (
-              <Link
-                aria-current={isCurrentRoute(pathname, item.href) ? "page" : undefined}
-                className={`${styles.navItem} ${isCurrentRoute(pathname, item.href) ? styles.active : ""}`}
-                href={item.href}
-                key={item.id}
-                onClick={onNavigate}
-              >
-                <Icon aria-hidden="true" className={styles.navIcon} />
-                <span className={styles.navLabel}>{item.label}</span>
-                {item.count && <span className={styles.navCount}>{item.count}</span>}
-              </Link>
-            );
-          })}
+          {PRIMARY_NAVIGATION.map((item) => (
+            <NavLink
+              count={item.href === "/inbox" ? unreadCount : 0}
+              item={item}
+              key={item.href}
+              onNavigate={onNavigate}
+              pathname={pathname}
+            />
+          ))}
         </nav>
 
-        <div className={styles.sectionLabel}>Workspace</div>
+        <div className={`section-label ${styles.sectionLabel}`}>Workspace</div>
         <nav aria-label="Workspace" className={styles.secondaryNav}>
-          {dashboardData.workspaceNavigation.map((item, index) => {
-            const Icon = workspaceIcons[index];
-            return (
-              <Link
-                aria-current={isCurrentRoute(pathname, item.href) ? "page" : undefined}
-                className={`${styles.navItem} ${isCurrentRoute(pathname, item.href) ? styles.active : ""}`}
-                href={item.href}
-                key={item.id}
-                onClick={onNavigate}
-              >
-                <Icon aria-hidden="true" className={styles.navIcon} />
-                <span className={styles.navLabel}>{item.label}</span>
-              </Link>
-            );
-          })}
+          {WORKSPACE_NAVIGATION.map((item) => (
+            <NavLink item={item} key={item.href} onNavigate={onNavigate} pathname={pathname} />
+          ))}
+          <button
+            className={styles.navItem}
+            onClick={onCreateWorkspace}
+            title="New workspace"
+            type="button"
+          >
+            <FiPlus aria-hidden="true" className={styles.navIcon} />
+            <span className={styles.navLabel}>New workspace</span>
+          </button>
         </nav>
 
-        <div className={styles.account}>
-          <Avatar className={styles.avatar} initials={dashboardData.user.initials} size="large" />
+        <Link className={styles.account} href="/settings" onClick={onNavigate} title="Account settings">
+          <Avatar name={user.name} />
           <span className={styles.accountText}>
-            <span className={styles.accountName}>{dashboardData.user.name}</span>
-            <span className={styles.accountPlan}>{dashboardData.user.plan}</span>
+            <span className={styles.accountName}>{user.name}</span>
+            <span className={styles.accountPlan}>{user.email}</span>
           </span>
-        </div>
+        </Link>
       </aside>
 
-      <nav aria-label="Mobile navigation" className={styles.mobileNav}>
-        {dashboardData.navigation.filter((item) => ["overview", "projects", "tasks", "inbox"].includes(item.id)).map((item) => {
-          const Icon = icons[item.icon];
+      <nav aria-label="Mobile navigation" className={`glass-strong ${styles.mobileNav}`}>
+        {PRIMARY_NAVIGATION.filter((item) => item.mobile).map(({ href, icon: Icon, short }) => {
+          const isActive = isCurrentRoute(pathname, href);
           return (
             <Link
-              aria-current={isCurrentRoute(pathname, item.href) ? "page" : undefined}
-              className={`${styles.mobileNavItem} ${isCurrentRoute(pathname, item.href) ? styles.mobileNavActive : ""}`}
-              href={item.href}
-              key={item.id}
-              onClick={onNavigate}
+              aria-current={isActive ? "page" : undefined}
+              className={`${styles.mobileNavItem} ${isActive ? styles.mobileNavActive : ""}`}
+              href={href}
+              key={href}
             >
               <Icon aria-hidden="true" />
-              <span>{item.label === "My tasks" ? "Tasks" : item.label}</span>
+              <span>{short}</span>
             </Link>
           );
         })}

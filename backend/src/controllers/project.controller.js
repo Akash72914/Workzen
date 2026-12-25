@@ -5,14 +5,24 @@ import {
     getWorkspaceProjects,
     updateProject,
 } from "../services/project.service.js";
+import { HttpError } from "../utils/errors.js";
 
 export const createProjectController = async (req, res) => {
     try {
         const workspaceId = req.params.workspaceId;
-        const name = req.body.name;
-        const description = req.body.description;
+        const { name, description, status, priority, startDate, dueDate } =
+            req.body;
 
-        const project = await createProject({ workspaceId, name, description });
+        const project = await createProject({
+            workspaceId,
+            userId: req.user.id,
+            name,
+            description,
+            status,
+            priority,
+            startDate,
+            dueDate,
+        });
 
         return res.status(201).json({
             success: true,
@@ -20,7 +30,13 @@ export const createProjectController = async (req, res) => {
             project,
         });
     } catch (error) {
-        console.log(error);
+        if (error instanceof HttpError) {
+            return res
+                .status(error.status)
+                .json({ success: false, message: error.message });
+        }
+
+        console.log("Create project error:", error);
 
         return res
             .status(500)
@@ -32,7 +48,11 @@ export const getProjectsController = async (req, res) => {
     try {
         const workspaceId = req.params.workspaceId;
 
-        const projects = await getWorkspaceProjects({ workspaceId });
+        const projects = await getWorkspaceProjects({
+            workspaceId,
+            userId: req.user.id,
+            workspaceRole: req.workspaceRole,
+        });
 
         return res.status(200).json({ success: true, projects });
     } catch (error) {
@@ -71,14 +91,19 @@ export const updateProjectController = async (req, res) => {
     try {
         const projectId = req.params.projectId;
         const workspaceId = req.params.workspaceId;
-        const { name, description, status } = req.body;
+        const { name, description, status, priority, startDate, dueDate } =
+            req.body;
 
         const project = await updateProject({
             projectId,
             workspaceId,
+            userId: req.user.id,
             name,
             description,
             status,
+            priority,
+            startDate,
+            dueDate,
         });
 
         if (!project) {
@@ -93,6 +118,12 @@ export const updateProjectController = async (req, res) => {
             project,
         });
     } catch (error) {
+        if (error instanceof HttpError) {
+            return res
+                .status(error.status)
+                .json({ success: false, message: error.message });
+        }
+
         console.log("Update project error:", error);
 
         return res
@@ -106,7 +137,11 @@ export const deleteProjectController = async (req, res) => {
         const projectId = req.params.projectId;
         const workspaceId = req.params.workspaceId;
 
-        const deletedProject = await deleteProject({ projectId, workspaceId });
+        const deletedProject = await deleteProject({
+            projectId,
+            workspaceId,
+            userId: req.user.id,
+        });
 
         if (!deletedProject) {
             return res

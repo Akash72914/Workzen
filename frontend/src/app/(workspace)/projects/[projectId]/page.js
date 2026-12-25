@@ -1,7 +1,17 @@
 import { ProjectDetailsPage } from "@/components/projects/details/ProjectDetailsPage";
 
-export default async function ProjectDetailsRoute({ params }) {
-    const { projectId } = await params;
+export const metadata = { title: "Project" };
 
-    return <ProjectDetailsPage projectId={projectId} />;
+export default async function ProjectDetailsRoute({ params, searchParams }) {
+    const { projectId } = await params;
+    const { task } = await searchParams;
+    const taskId = typeof task === "string" ? task : null;
+
+    return (
+        <ProjectDetailsPage
+            initialTaskId={taskId}
+            key={`${projectId}:${taskId}`}
+            projectId={projectId}
+        />
+    );
 }

@@ -1,11 +1,9 @@
-import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-
-const connectionString = process.env.DATABASE_URL;
+import env from "./env.js";
 
 const adapter = new PrismaPg({
-  connectionString,
+  connectionString: env.databaseUrl,
 });
 
 const prisma = new PrismaClient({

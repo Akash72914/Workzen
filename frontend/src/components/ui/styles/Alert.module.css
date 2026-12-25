@@ -1,0 +1,35 @@
+.alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 24%, transparent);
+  color: var(--tone);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.error {
+  --tone: var(--color-danger);
+}
+
+.warning {
+  --tone: var(--color-warning);
+}
+
+.success {
+  --tone: var(--color-success);
+}
+
+.info {
+  --tone: var(--color-accent);
+
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-accent) 12%, transparent),
+    color-mix(in srgb, var(--color-project-violet) 12%, transparent)
+  );
+}

@@ -1,0 +1,73 @@
+.region {
+  position: fixed;
+  inset: auto 20px 20px auto;
+  width: min(380px, calc(100vw - 32px));
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+
+.region:popover-open {
+  display: grid;
+  gap: 10px;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-overlay);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: rise 320ms var(--ease-spring);
+}
+
+.toast > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  font-size: 16px;
+}
+
+.toast > span {
+  flex: 1;
+}
+
+.toast button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.success > svg {
+  color: var(--color-success);
+}
+
+.error > svg {
+  color: var(--color-danger);
+}
+
+@media (max-width: 640px) {
+  .region {
+    inset: auto 16px 84px;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

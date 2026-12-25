@@ -1,7 +1,8 @@
 import express from "express";
 import { authUser } from "../middleware/auth.middleware.js";
 import { requireWorkspaceMember } from "../middleware/workspace.middleware.js";
-import { validateRequest } from "../middleware/validate.middleware.js";
+import { requireProjectAccess } from "../middleware/project.middleware.js";
+import { validateIdParams, validateRequest } from "../middleware/validate.middleware.js";
 import {
     createTaskController,
     deleteTaskController,
@@ -26,10 +27,19 @@ import {
 
 const taskRouter = express.Router();
 
+validateIdParams(
+    taskRouter,
+    "workspaceId",
+    "projectId",
+    "taskId",
+    "commentId",
+);
+
 taskRouter.post(
     "/:workspaceId/projects/:projectId/tasks",
     authUser,
     requireWorkspaceMember,
+    requireProjectAccess({ write: true }),
     createTaskValidator,
     validateRequest,
     createTaskController,
@@ -39,6 +49,7 @@ taskRouter.get(
     "/:workspaceId/projects/:projectId/tasks",
     authUser,
     requireWorkspaceMember,
+    requireProjectAccess(),
     getProjectTasksController,
 );
 
@@ -46,6 +57,7 @@ taskRouter.get(
     "/:workspaceId/projects/:projectId/tasks/:taskId",
     authUser,
     requireWorkspaceMember,
+    requireProjectAccess(),
     getTaskByIdController,
 );
 
@@ -53,6 +65,7 @@ taskRouter.patch(
     "/:workspaceId/projects/:projectId/tasks/:taskId",
     authUser,
     requireWorkspaceMember,
+    requireProjectAccess({ write: true }),
     updateTaskValidator,
     validateRequest,
     updateTaskController,
@@ -62,6 +75,7 @@ taskRouter.delete(
     "/:workspaceId/projects/:projectId/tasks/:taskId",
     authUser,
     requireWorkspaceMember,
+    requireProjectAccess({ write: true }),
     deleteTaskController,
 );
 
@@ -69,6 +83,7 @@ taskRouter.post(
     "/:workspaceId/projects/:projectId/tasks/:taskId/comments",
     authUser,
     requireWorkspaceMember,
+    requireProjectAccess({ write: true }),
     createCommentValidator,
     validateRequest,
     createCommentController,
@@ -78,6 +93,7 @@ taskRouter.get(
     "/:workspaceId/projects/:projectId/tasks/:taskId/comments",
     authUser,
     requireWorkspaceMember,
+    requireProjectAccess(),
     getTaskCommentsController,
 );
 
@@ -85,6 +101,7 @@ taskRouter.patch(
     "/:workspaceId/projects/:projectId/tasks/:taskId/comments/:commentId",
     authUser,
     requireWorkspaceMember,
+    requireProjectAccess({ write: true }),
     updateCommentValidator,
     validateRequest,
     updateCommentController,
@@ -94,6 +111,7 @@ taskRouter.delete(
     "/:workspaceId/projects/:projectId/tasks/:taskId/comments/:commentId",
     authUser,
     requireWorkspaceMember,
+    requireProjectAccess({ write: true }),
     deleteCommentController,
 );
 

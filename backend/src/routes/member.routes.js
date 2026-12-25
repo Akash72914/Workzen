@@ -15,10 +15,12 @@ import {
     addMemberValidator,
     updateMemberRoleValidator,
 } from "../validators/member.validator.js";
-import { validateRequest } from "../middleware/validate.middleware.js";
+import { validateIdParams, validateRequest } from "../middleware/validate.middleware.js";
 import { requireMemberRolePermission } from "../middleware/member.middleware.js";
 
 const memberRouter = express.Router();
+
+validateIdParams(memberRouter, "workspaceId", "memberId");
 
 memberRouter.post(
     "/:workspaceId/members",
@@ -41,6 +43,7 @@ memberRouter.patch(
     requireWorkspaceRole("OWNER"),
     updateMemberRoleValidator,
     validateRequest,
+    requireMemberRolePermission,
     updateMemberRoleController,
 );
 memberRouter.delete(

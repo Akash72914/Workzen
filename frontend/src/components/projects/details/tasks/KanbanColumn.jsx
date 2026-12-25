@@ -1,51 +1,48 @@
+import { useState } from "react";
+import { Badge } from "@/components/ui/Badge";
 import { KanbanCard } from "./KanbanCard";
-import styles from "./styles/KanbanColumn.module.css";
+import styles from "./styles/Kanban.module.css";
 
-export function KanbanColumn({
-    status,
-    title,
-    tasks,
-    onDrop,
-    onDragStart,
-    onEdit,
-}) {
-    function handleDragOver(event) {
-        event.preventDefault();
-    }
+export function KanbanColumn({ canWrite, column, onOpen, onStatusChange, tasks }) {
+  const [isTarget, setIsTarget] = useState(false);
 
-    function handleDrop(event) {
-        event.preventDefault();
-        onDrop(event, status);
-    }
+  const dropHandlers = canWrite && {
+    onDragOver: (event) => {
+      event.preventDefault();
+      setIsTarget(true);
+    },
+    onDragLeave: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setIsTarget(false);
+    },
+    onDrop: (event) => {
+      event.preventDefault();
+      setIsTarget(false);
+      onStatusChange(event.dataTransfer.getData("text/plain"), column.value);
+    },
+  };
 
-    return (
-        <section
-            className={styles.column}
-            onDragOver={handleDragOver}
-            onDrop={handleDrop}
-        >
-            <header className={styles.header}>
-                <div className={styles.heading}>
-                    <span className={`${styles.statusDot} ${styles[status]}`} />
-                    <h3>{title}</h3>
-                    <span className={styles.count}>{tasks.length}</span>
-                </div>
-            </header>
-
-            <div className={styles.cards}>
-                {tasks.length === 0 ? (
-                    <div className={styles.empty}>Drop a task here</div>
-                ) : (
-                    tasks.map((task) => (
-                        <KanbanCard
-                            key={task.id}
-                            task={task}
-                            onDragStart={onDragStart}
-                            onEdit={onEdit}
-                        />
-                    ))
-                )}
-            </div>
-        </section>
-    );
+  return (
+    <section
+      aria-label={`${column.label}, ${tasks.length} tasks`}
+      className={`glass-well ${styles.column} ${isTarget ? styles.target : ""}`}
+      {...dropHandlers}
+    >
+      <header className={styles.columnHeader}>
+        <Badge dot tone={column.tone}>{column.label}</Badge>
+        <span className={`tabular ${styles.count}`}>{tasks.length}</span>
+      </header>
+      {tasks.map((task) => (
+        <KanbanCard
+          canWrite={canWrite}
+          key={task.id}
+          onOpen={onOpen}
+          onStatusChange={onStatusChange}
+          task={task}
+        />
+      ))}
+      {tasks.length === 0 && (
+        <p className={styles.empty}>{canWrite ? "Drop a task here" : "No tasks"}</p>
+      )}
+    </section>
+  );
 }

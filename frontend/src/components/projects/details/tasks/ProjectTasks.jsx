@@ -1,218 +1,165 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { getStoredTasks, saveTasks } from "@/utils/taskStorage";
-import { TaskToolbar } from "./TaskToolbar";
-import { TaskList } from "./TaskList";
-import styles from "./styles/ProjectTasks.module.css";
-import { TaskDialog } from "./TaskDialog";
-import { TASK_PRIORITY } from "@/data/tasks";
+import { useState } from "react";
+import { FiColumns, FiList, FiPlus } from "react-icons/fi";
+import { useToast } from "@/components/providers/ToastProvider";
+import { TaskPanel } from "@/components/tasks/TaskPanel";
+import { LoadError } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { EmptyState, Loading } from "@/components/ui/EmptyState";
+import { Pagination } from "@/components/ui/Pagination";
+import { Segmented } from "@/components/ui/Segmented";
+import { PRIORITY_RANK } from "@/constants/options";
+import { useWorkspace } from "@/context/WorkspaceContext";
+import { useApi } from "@/hooks/useApi";
+import { getProjectTasks, updateTask } from "@/services/task.service";
 import { KanbanBoard } from "./KanbanBoard";
-import { FiList, FiColumns } from "react-icons/fi";
+import { TaskList } from "./TaskList";
+import { TaskToolbar } from "./TaskToolbar";
 
-export function ProjectTasks({ project }) {
-    const [allTasks, setAllTasks] = useState(() => getStoredTasks());
-    const [search, setSearch] = useState("");
-    const [status, setStatus] = useState("ALL");
-    const [priority, setPriority] = useState("ALL");
-    const [sortBy, setSortBy] = useState("recent");
-    const [isDialogOpen, setIsDialogOpen] = useState(false);
-    const [editingTask, setEditingTask] = useState(null);
-    const [view, setView] = useState("list");
+const PAGE_SIZE = 25;
+const DEFAULT_FILTERS = { search: "", status: "", priority: "", assignee: "", sortBy: "recent" };
 
-    useEffect(() => {
-        saveTasks(allTasks);
-    }, [allTasks]);
+const SORTERS = {
+  recent: (a, b) => b.createdAt.localeCompare(a.createdAt),
+  oldest: (a, b) => a.createdAt.localeCompare(b.createdAt),
+  "due-date": (a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999"),
+  priority: (a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority],
+};
 
-    const projectTasks = allTasks.filter(
-        (task) => task.projectId === project.id,
-    );
+export function ProjectTasks({ canWrite, initialTaskId, onChanged, project }) {
+  const { workspace } = useWorkspace();
+  const toast = useToast();
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [page, setPage] = useState(1);
+  const [view, setView] = useState("board");
+  // null: closed, { id: null }: new task, { id }: existing task
+  const [panel, setPanel] = useState(initialTaskId ? { id: initialTaskId } : null);
+  const { data, error, loading, reload, setData } = useApi(`tasks:${project.id}`, () =>
+    getProjectTasks(workspace.id, project.id),
+  );
 
-    const filteredTasks = useMemo(() => {
-        const query = search.trim().toLowerCase();
+  const tasks = data || [];
+  const query = filters.search.trim().toLowerCase();
+  const filtered = tasks
+    .filter(
+      (task) =>
+        (!query ||
+          [task.title, task.description || "", ...task.labels.map((label) => label.name)].some((text) =>
+            text.toLowerCase().includes(query),
+          )) &&
+        (!filters.status || task.status === filters.status) &&
+        (!filters.priority || task.priority === filters.priority) &&
+        (!filters.assignee || (task.assigneeId ?? "none") === filters.assignee),
+    )
+    .sort(SORTERS[filters.sortBy]);
 
-        const result = projectTasks.filter((task) => {
-            const matchesSearch =
-                !query ||
-                task.title.toLowerCase().includes(query) ||
-                task.description.toLowerCase().includes(query);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const hasFilters = Object.keys(DEFAULT_FILTERS).some((key) => filters[key] !== DEFAULT_FILTERS[key]);
 
-            const matchesStatus = status === "ALL" || task.status === status;
+  function changeFilters(changes) {
+    setFilters((current) => ({ ...current, ...changes }));
+    setPage(1);
+  }
 
-            const matchesPriority =
-                priority === "ALL" || task.priority === priority;
+  function refresh() {
+    reload();
+    onChanged();
+  }
 
-            return matchesSearch && matchesStatus && matchesPriority;
-        });
+  async function changeStatus(taskId, status) {
+    const previous = tasks.find((task) => task.id === taskId);
 
-        return [...result].sort((a, b) => {
-            switch (sortBy) {
-                case "oldest":
-                    return new Date(a.createdAt) - new Date(b.createdAt);
-                case "due-date":
-                    return (
-                        new Date(a.dueDate || "9999-12-31") -
-                        new Date(b.dueDate || "9999-12-31")
-                    );
-                case "priority":
-                    return (
-                        ["URGENT", "HIGH", "MEDIUM", "LOW"].indexOf(
-                            a.priority,
-                        ) -
-                        ["URGENT", "HIGH", "MEDIUM", "LOW"].indexOf(b.priority)
-                    );
-                case "recent":
-                default:
-                    return new Date(b.createdAt) - new Date(a.createdAt);
-            }
-        });
-    }, [projectTasks, search, status, priority, sortBy]);
+    if (!previous || previous.status === status) return;
 
-    function handleStatusChange(taskId, newStatus) {
-        setAllTasks((current) =>
-            current.map((task) =>
-                task.id === taskId
-                    ? {
-                          ...task,
-                          status: newStatus,
-                          updatedAt: new Date().toISOString(),
-                      }
-                    : task,
-            ),
-        );
+    const setStatus = (value) =>
+      setData((current) => current.map((task) => (task.id === taskId ? { ...task, status: value } : task)));
+
+    // Move the card right away, and back again if the server refuses.
+    setStatus(status);
+
+    try {
+      await updateTask(workspace.id, project.id, taskId, { status });
+      onChanged();
+    } catch (failure) {
+      setStatus(previous.status);
+      toast.error(failure);
     }
+  }
 
-    function clearFilters() {
-        setSearch("");
-        setStatus("ALL");
-        setPriority("ALL");
-        setSortBy("recent");
-    }
+  const listProps = {
+    canWrite,
+    onOpen: (task) => setPanel({ id: task.id }),
+    onStatusChange: changeStatus,
+  };
+  const addButton = canWrite && (
+    <Button onClick={() => setPanel({ id: null })}>
+      <FiPlus aria-hidden="true" /> Add task
+    </Button>
+  );
 
-    function handleCreateTask(taskData) {
-        const now = new Date().toISOString();
+  return (
+    <div className="stack" style={{ gap: 14 }}>
+      <TaskToolbar
+        filters={filters}
+        members={project.members}
+        onChange={changeFilters}
+        onClear={hasFilters ? () => changeFilters(DEFAULT_FILTERS) : null}
+        showStatus={view === "list"}
+      />
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10 }}>
+        <Segmented
+          label="Task view"
+          onChange={(next) => {
+            setView(next);
+            // The board already shows every status as a column.
+            if (next === "board") changeFilters({ status: "" });
+          }}
+          options={[
+            { label: "Board", value: "board", icon: FiColumns },
+            { label: "List", value: "list", icon: FiList },
+          ]}
+          value={view}
+        />
+        {addButton}
+      </div>
 
-        const newTask = {
-            id: crypto.randomUUID(),
-            projectId: project.id,
-            ...taskData,
-            createdAt: now,
-            updatedAt: now,
-        };
+      {loading && <Loading label="Loading tasks" rows={4} />}
+      {error && <LoadError error={error} onRetry={reload} />}
+      {data && (
+        <p aria-live="polite" className="sr-only">
+          Showing {filtered.length} of {tasks.length} tasks
+        </p>
+      )}
 
-        setAllTasks((current) => [newTask, ...current]);
-        setIsDialogOpen(false);
-    }
+      {data && view === "board" && <KanbanBoard tasks={filtered} {...listProps} />}
+      {data && view === "list" && filtered.length === 0 && (
+        <Card>
+          <EmptyState icon={FiList} title={tasks.length ? "No tasks found" : "No tasks yet"}>
+            {tasks.length ? "Try changing your filters." : "Tasks added to this project appear here."}
+          </EmptyState>
+        </Card>
+      )}
+      {data && view === "list" && filtered.length > 0 && (
+        <>
+          <TaskList
+            tasks={filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)}
+            {...listProps}
+          />
+          <Pagination onChange={setPage} page={currentPage} totalPages={totalPages} />
+        </>
+      )}
 
-    function handleEditTask(taskData) {
-        setAllTasks((current) =>
-            current.map((task) =>
-                task.id === editingTask.id
-                    ? {
-                          ...task,
-                          ...taskData,
-                          updatedAt: new Date().toISOString(),
-                      }
-                    : task,
-            ),
-        );
-
-        setEditingTask(null);
-        setIsDialogOpen(false);
-    }
-
-    function openEditDialog(task) {
-        setEditingTask(task);
-        setIsDialogOpen(true);
-    }
-
-    function closeTaskDialog() {
-        setEditingTask(null);
-        setIsDialogOpen(false);
-    }
-
-    return (
-        <section className={styles.container}>
-            <div className={styles.heading}>
-                <div>
-                    <h2>Tasks</h2>
-                    <p>Manage and track work within this project.</p>
-                </div>
-                <button
-                    type="button"
-                    className={styles.addTaskButton}
-                    onClick={() => {
-                        setEditingTask(null);
-                        setIsDialogOpen(true);
-                    }}
-                >
-                    <span className={styles.addIcon}>+</span>
-                    Add task
-                </button>
-
-                <span>{projectTasks.length} tasks</span>
-            </div>
-
-            <div className={styles.viewSwitcher}>
-                <button
-                    type="button"
-                    className={view === "list" ? styles.activeView : ""}
-                    onClick={() => setView("list")}
-                >
-                    <FiList />
-                    List
-                </button>
-
-                <button
-                    type="button"
-                    className={view === "board" ? styles.activeView : ""}
-                    onClick={() => setView("board")}
-                >
-                    <FiColumns />
-                    Board
-                </button>
-            </div>
-
-            <TaskToolbar
-                search={search}
-                onSearchChange={setSearch}
-                status={status}
-                onStatusChange={setStatus}
-                priority={priority}
-                onPriorityChange={setPriority}
-                sortBy={sortBy}
-                onSortChange={setSortBy}
-                onClearFilters={clearFilters}
-            />
-
-            {view === "list" ? (
-                <TaskList
-                    tasks={filteredTasks}
-                    onStatusChange={handleStatusChange}
-                    onEdit={openEditDialog}
-                />
-            ) : (
-                <KanbanBoard
-                    tasks={filteredTasks}
-                    onStatusChange={handleStatusChange}
-                    onEdit={openEditDialog}
-                />
-            )}
-
-            <p className={styles.resultCount}>
-                Showing {filteredTasks.length} of {projectTasks.length} tasks
-            </p>
-
-            {isDialogOpen && (
-                <TaskDialog
-                    key={editingTask?.id || "new-task"}
-                    isOpen={isDialogOpen}
-                    onClose={closeTaskDialog}
-                    onSubmit={editingTask ? handleEditTask : handleCreateTask}
-                    project={project}
-                    initialTask={editingTask}
-                />
-            )}
-        </section>
-    );
+      {panel && (
+        <TaskPanel
+          onChanged={refresh}
+          onClose={() => setPanel(null)}
+          projectId={project.id}
+          taskId={panel.id}
+        />
+      )}
+    </div>
+  );
 }

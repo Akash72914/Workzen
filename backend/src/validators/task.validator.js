@@ -1,12 +1,35 @@
 import { body } from "express-validator";
+import { dateField } from "./common.validator.js";
+
+export const TASK_STATUSES = ["TODO", "IN_PROGRESS", "REVIEW", "DONE"];
+export const TASK_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
+export const TASK_SORTS = ["dueDate", "priority", "recent"];
+
+const labelsField = body("labels")
+    .optional()
+    .custom(
+        (value) =>
+            Array.isArray(value) &&
+            value.length <= 10 &&
+            value.every(
+                (label) =>
+                    typeof label === "string" &&
+                    label.trim().length >= 1 &&
+                    label.trim().length <= 30,
+            ),
+    )
+    .withMessage("Labels must be up to 10 names of 1 to 30 characters")
+    .bail()
+    .customSanitizer((value) => [...new Set(value.map((label) => label.trim()))]);
 
 export const createTaskValidator = [
     body("title")
+        .isString()
+        .withMessage("Task title is required")
+        .bail()
         .trim()
         .notEmpty()
         .withMessage("Task title is required")
-        .isString()
-        .withMessage("Task title must be a string")
         .isLength({ min: 3, max: 150 })
         .withMessage("Task title must be between 3 and 150 characters"),
 
@@ -18,10 +41,15 @@ export const createTaskValidator = [
         .isLength({ max: 1000 })
         .withMessage("Description cannot exceed 1000 characters"),
 
+    body("status")
+        .optional()
+        .isIn(TASK_STATUSES)
+        .withMessage("Invalid task status"),
+
     body("priority")
         .notEmpty()
         .withMessage("Task priority is required")
-        .isIn(["LOW", "MEDIUM", "HIGH", "URGENT"])
+        .isIn(TASK_PRIORITIES)
         .withMessage("Invalid task priority"),
 
     body("assigneeId")
@@ -29,10 +57,9 @@ export const createTaskValidator = [
         .isUUID()
         .withMessage("Invalid assignee ID"),
 
-    body("dueDate")
-        .optional({ values: "null" })
-        .isISO8601()
-        .withMessage("Due date must be a valid date"),
+    dateField("startDate", "Start date"),
+    dateField("dueDate", "Due date"),
+    labelsField,
 ];
 
 export const updateTaskValidator = [
@@ -72,12 +99,12 @@ export const updateTaskValidator = [
 
     body("status")
         .optional()
-        .isIn(["TODO", "IN_PROGRESS", "REVIEW", "DONE"])
+        .isIn(TASK_STATUSES)
         .withMessage("Invalid task status"),
 
     body("priority")
         .optional()
-        .isIn(["LOW", "MEDIUM", "HIGH", "URGENT"])
+        .isIn(TASK_PRIORITIES)
         .withMessage("Invalid task priority"),
 
     body("assigneeId")
@@ -95,21 +122,7 @@ export const updateTaskValidator = [
         })
         .withMessage("Assignee ID must be a valid UUID or null"),
 
-    body("dueDate")
-        .optional({ values: "undefined" })
-        .custom((value) => {
-            if (value === null) return true;
-
-            if (
-                typeof value !== "string" ||
-                !/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(value) ||
-                Number.isNaN(Date.parse(value))
-            ) {
-                throw new Error(
-                    "Due date must be a valid ISO 8601 date or null",
-                );
-            }
-
-            return true;
-        }),
+    dateField("startDate", "Start date"),
+    dateField("dueDate", "Due date"),
+    labelsField,
 ];

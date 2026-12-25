@@ -1,137 +1,49 @@
-import { FiCalendar, FiCheckCircle, FiUsers } from "react-icons/fi";
+import Link from "next/link";
+import { FiCalendar, FiCheckCircle } from "react-icons/fi";
+import { AvatarStack } from "@/components/ui/Avatar";
+import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { ProgressRing } from "@/components/ui/Progress";
+import { PRIORITY, PROJECT_STATUS } from "@/constants/options";
+import { formatDay } from "@/utils/format";
 import { ProjectActions } from "./ProjectActions";
 import styles from "./styles/ProjectCard.module.css";
 
-const STATUS_LABELS = {
-    PLANNING: "Planning",
-    ACTIVE: "Active",
-    ON_HOLD: "On hold",
-    COMPLETED: "Completed",
-    ARCHIVED: "Archived",
-};
+export function ProjectCard({ actions, project }) {
+  const status = PROJECT_STATUS[project.status];
+  const priority = PRIORITY[project.priority];
 
-const PRIORITY_LABELS = {
-    LOW: "Low",
-    MEDIUM: "Medium",
-    HIGH: "High",
-    URGENT: "Urgent",
-};
+  return (
+    <Card as="article" className={styles.card} interactive>
+      <div className={styles.top}>
+        <div className={styles.badges}>
+          <Badge dot tone={status.tone}>{status.label}</Badge>
+          <Badge tone={priority.tone}>{priority.label}</Badge>
+        </div>
+        <ProjectActions actions={actions} project={project} />
+      </div>
 
-function formatDate(date) {
-  if (!date) return "Not set";
+      <div className={styles.body}>
+        <div className={styles.info}>
+          <h2>
+            <Link href={`/projects/${project.id}`}>{project.name}</Link>
+          </h2>
+          <p>{project.description || "No description yet."}</p>
+        </div>
+        <ProgressRing label={`${project.name} progress`} size={64} value={project.progress} />
+      </div>
 
-  return new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(`${date}T00:00:00`));
-}
-
-export function ProjectCard({ project, onOpen, onEdit, onArchive }) {
-    const {
-        name,
-        description,
-        status,
-        priority,
-        progress,
-        owner,
-        members,
-        totalTasks,
-        completedTasks,
-        dueDate,
-    } = project;
-
-    return (
-        <article className={styles.card}>
-            <div className={styles.topRow}>
-                <div className={styles.badges}>
-                    <span
-                        className={`${styles.status} ${styles[status.toLowerCase()]}`}
-                    >
-                        <span className={styles.statusDot} />
-                        {STATUS_LABELS[status]}
-                    </span>
-
-                    <span
-                        className={`${styles.priority} ${styles[priority.toLowerCase()]}`}
-                    >
-                        {PRIORITY_LABELS[priority]}
-                    </span>
-                </div>
-
-                <ProjectActions
-                    project={project}
-                    onOpen={onOpen}
-                    onEdit={onEdit}
-                    onArchive={onArchive}
-                />
-            </div>
-
-            <div className={styles.projectInfo}>
-                <h3>{name}</h3>
-                <p>{description}</p>
-            </div>
-
-            <div className={styles.progressSection}>
-                <div className={styles.progressHeading}>
-                    <span>Progress</span>
-                    <strong>{progress}%</strong>
-                </div>
-
-                <div
-                    className={styles.progressTrack}
-                    role="progressbar"
-                    aria-label={`${name} progress`}
-                    aria-valuenow={progress}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                >
-                    <div
-                        className={styles.progressFill}
-                        style={{ width: `${progress}%` }}
-                    />
-                </div>
-
-                <div className={styles.taskCount}>
-                    <FiCheckCircle size={14} />
-                    <span>
-                        {completedTasks} of {totalTasks} tasks completed
-                    </span>
-                </div>
-            </div>
-
-            <div className={styles.cardFooter}>
-                <div className={styles.owner}>
-                    <span className={styles.ownerAvatar}>{owner.initials}</span>
-                    <span className={styles.ownerName}>{owner.name}</span>
-                </div>
-
-                <div className={styles.members} aria-label="Project members">
-                    <div className={styles.avatarStack}>
-                        {members.slice(0, 3).map((member, index) => (
-                            <span
-                                key={member.id}
-                                className={`${styles.memberAvatar} ${styles[`avatar${index + 1}`]}`}
-                                title={member.name}
-                            >
-                                {member.initials}
-                            </span>
-                        ))}
-
-                        {members.length > 3 && (
-                            <span className={styles.extraMembers}>
-                                +{members.length - 3}
-                            </span>
-                        )}
-                    </div>
-                    <FiUsers size={13} />
-                </div>
-            </div>
-
-            <div className={styles.dueDate}>
-                <FiCalendar size={14} />
-                <span>Due {formatDate(dueDate)}</span>
-            </div>
-        </article>
-    );
+      <div className={styles.footer}>
+        <span>
+          <FiCheckCircle aria-hidden="true" /> {project.completedTasks}/{project.totalTasks} tasks
+        </span>
+        {project.dueDate && (
+          <span>
+            <FiCalendar aria-hidden="true" /> {formatDay(project.dueDate)}
+          </span>
+        )}
+        <AvatarStack label="Project members" names={project.members.map((member) => member.user.name)} />
+      </div>
+    </Card>
+  );
 }

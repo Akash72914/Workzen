@@ -1,11 +1,11 @@
+// A workspace has exactly one owner. Letting anyone hand out the OWNER role
+// here would create a second one, so it only moves through ownership transfer.
 export const requireMemberRolePermission = (req, res, next) => {
-    const workspaceRole = req.workspaceRole;
-    const role = req.body.role;
-
-    if (workspaceRole === "ADMIN" && role === "OWNER") {
+    if (req.body.role === "OWNER") {
         return res.status(403).json({
             success: false,
-            message: "Admins cannot assign the OWNER role",
+            message:
+                "The OWNER role can only be assigned by transferring ownership",
         });
     }
 

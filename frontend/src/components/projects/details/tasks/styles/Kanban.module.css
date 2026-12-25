@@ -1,0 +1,120 @@
+.board {
+  display: grid;
+  grid-auto-columns: minmax(250px, 1fr);
+  grid-auto-flow: column;
+  align-items: start;
+  gap: 14px;
+  margin: 0 -4px;
+  padding: 4px 4px 14px;
+  overflow-x: auto;
+  border-radius: var(--radius-card);
+  scroll-snap-type: x proximity;
+}
+
+.column {
+  display: flex;
+  min-width: 0;
+  min-height: 260px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  scroll-snap-align: start;
+  transition:
+    background-color 200ms var(--ease-spring),
+    box-shadow 200ms var(--ease-spring);
+}
+
+.target {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.columnHeader,
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.count {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.empty {
+  padding: 28px 10px;
+  border: 1.5px dashed var(--color-border);
+  border-radius: 16px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.card {
+  display: grid;
+  gap: 9px;
+  padding: 13px;
+  border-radius: 18px;
+}
+
+.card[draggable="true"] {
+  cursor: grab;
+}
+
+.card h3 button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.card h3 button:hover {
+  color: var(--color-accent);
+}
+
+.description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+
+.soon {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+.overdue {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.card .move {
+  width: 100%;
+  min-height: 34px;
+}
+
+@media (max-width: 640px) {
+  .board {
+    grid-auto-columns: 84%;
+  }
+}

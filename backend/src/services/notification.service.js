@@ -7,7 +7,7 @@ export const createNotification = async ({
     message,
     db = prisma,
 }) => {
-    const notification = await prisma.notification.create({
+    const notification = await db.notification.create({
         data: {
             userId,
             type,
@@ -28,16 +28,20 @@ export const createNotification = async ({
     return notification;
 };
 
-export const getMyNotifications = async ({ userId, page = 1, limit = 20 }) => {
+export const getMyNotifications = async ({
+    userId,
+    page = 1,
+    limit = 20,
+    unreadOnly = false,
+}) => {
     const pageNumber = Math.max(1, Number(page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(limit) || 20));
     const skip = (pageNumber - 1) * pageSize;
+    const where = { userId, ...(unreadOnly ? { isRead: false } : {}) };
 
     const [notifications, total] = await prisma.$transaction([
         prisma.notification.findMany({
-            where: {
-                userId,
-            },
+            where,
             select: {
                 id: true,
                 type: true,
@@ -52,11 +56,7 @@ export const getMyNotifications = async ({ userId, page = 1, limit = 20 }) => {
             skip,
             take: pageSize,
         }),
-        prisma.notification.count({
-            where: {
-                userId,
-            },
-        }),
+        prisma.notification.count({ where }),
     ]);
 
     return {
@@ -101,6 +101,20 @@ export const markNotificationAsRead = async ({ userId, notificationId }) => {
     });
 
     return updatedNotification;
+};
+
+export const markAllNotificationsAsRead = async ({ userId }) => {
+    const { count } = await prisma.notification.updateMany({
+        where: {
+            userId,
+            isRead: false,
+        },
+        data: {
+            isRead: true,
+        },
+    });
+
+    return count;
 };
 
 export const getUnreadNotificationCount = async ({ userId }) => {

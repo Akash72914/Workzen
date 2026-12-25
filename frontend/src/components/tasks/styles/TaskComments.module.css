@@ -1,0 +1,59 @@
+.list {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  gap: 11px;
+}
+
+.list li > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.meta strong {
+  color: var(--color-text-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.content {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.actions {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 0 -8px;
+}
+
+.edit {
+  margin-top: 6px;
+}
+
+.edit .actions {
+  margin-left: 0;
+}
+
+.composer > footer {
+  align-items: flex-end;
+}
+
+.input {
+  flex: 1;
+}

@@ -1,0 +1,70 @@
+.track {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 3px;
+  padding: 4px;
+  overflow-x: auto;
+  border-radius: 999px;
+}
+
+.track button {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 260ms var(--ease-spring),
+    color 260ms var(--ease-spring);
+}
+
+.track button:hover {
+  color: var(--color-text-primary);
+}
+
+.track button span {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.track .active {
+  background: var(--color-surface);
+  box-shadow: 0 1px 3px rgb(20 24 60 / 16%);
+  color: var(--color-text-primary);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.chip {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 550;
+  transition:
+    background-color 200ms var(--ease-spring),
+    color 200ms var(--ease-spring);
+}
+
+.chip:hover {
+  color: var(--color-text-primary);
+}
+
+.chip.chipActive {
+  background: var(--color-ink);
+  box-shadow: 0 2px 8px rgb(20 24 60 / 22%);
+  color: #fff;
+}

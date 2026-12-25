@@ -2,7 +2,7 @@ import prisma from "../config/prisma.js";
 
 export const createWorkspace = async ({ name, description, ownerId }) => {
     const result = await prisma.$transaction(async (tx) => {
-        const workspace = await prisma.workspace.create({
+        const workspace = await tx.workspace.create({
             data: {
                 name,
                 description,
@@ -40,6 +40,9 @@ export const getUserWorkspaces = async (userId) => {
             },
 
             role: true,
+        },
+        orderBy: {
+            createdAt: "asc",
         },
     });
 

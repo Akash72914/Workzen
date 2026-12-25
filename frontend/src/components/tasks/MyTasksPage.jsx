@@ -1,255 +1,149 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { FiCheckCircle, FiClock, FiList, FiAlertCircle } from "react-icons/fi";
+import { useEffect, useState } from "react";
+import { FiAlertCircle, FiCheckCircle, FiClock, FiList } from "react-icons/fi";
+import { TaskList } from "@/components/projects/details/tasks/TaskList";
+import { useToast } from "@/components/providers/ToastProvider";
+import { LoadError } from "@/components/ui/Alert";
+import { Card } from "@/components/ui/Card";
+import { EmptyState, Loading } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Pagination } from "@/components/ui/Pagination";
+import { FilterChips } from "@/components/ui/Segmented";
+import { StatCard, StatGrid } from "@/components/ui/StatCard";
+import { Toolbar } from "@/components/ui/Toolbar";
+import { PRIORITY_OPTIONS, TASK_STATUS_OPTIONS } from "@/constants/options";
+import { useWorkspace } from "@/context/WorkspaceContext";
+import { useApi } from "@/hooks/useApi";
+import { getWorkspaceTasks, updateTask } from "@/services/task.service";
+import { getDashboard } from "@/services/workspace.service";
+import { today } from "@/utils/format";
+import { TaskPanel } from "./TaskPanel";
 
-import {
-    mockTasks,
-    TASK_STATUS_OPTIONS,
-    TASK_PRIORITY_OPTIONS,
-} from "@/data/tasks";
-import { mockProjects } from "@/data/projects";
-import { getStoredTasks } from "@/utils/taskStorage";
-import styles from "./styles/MyTasksPage.module.css";
-
-const CURRENT_USER_ID = "user-001";
-
-const STATUS_LABELS = {
-    TODO: "To do",
-    IN_PROGRESS: "In progress",
-    REVIEW: "In review",
-    DONE: "Done",
-};
-
-function formatDate(date) {
-    if (!date) return "No due date";
-
-    return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
-}
+const PAGE_SIZE = 20;
+const SEARCH_DELAY = 300;
+const DEFAULT_FILTERS = { search: "", status: "", priority: "", sort: "dueDate" };
+const SORT_OPTIONS = [
+  { label: "Due date", value: "dueDate" },
+  { label: "Priority", value: "priority" },
+  { label: "Recently created", value: "recent" },
+];
 
 export function MyTasksPage() {
-    const [tasks, setTasks] = useState(() => {
-        if (typeof window === "undefined") {
-            return mockTasks;
-        }
+  const { workspace } = useWorkspace();
+  const toast = useToast();
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [openTask, setOpenTask] = useState(null);
 
-        return getStoredTasks();
-    });
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(filters.search.trim()), SEARCH_DELAY);
+    return () => clearTimeout(timer);
+  }, [filters.search]);
 
-    const [loaded, setLoaded] = useState(true);
-    const [search, setSearch] = useState("");
-    const [status, setStatus] = useState("ALL");
-    const [priority, setPriority] = useState("ALL");
-    const [sortBy, setSortBy] = useState("dueDate");
+  const params = {
+    assignee: "me",
+    page,
+    limit: PAGE_SIZE,
+    sort: filters.sort,
+    search: search || undefined,
+    status: filters.status || undefined,
+    priority: filters.priority || undefined,
+  };
+  const { data, error, loading, reload } = useApi(`my-tasks:${workspace.id}:${JSON.stringify(params)}`, () =>
+    getWorkspaceTasks(workspace.id, params),
+  );
+  const { data: dashboard, reload: reloadSummary } = useApi(`my-summary:${workspace.id}`, () =>
+    getDashboard(workspace.id, today()),
+  );
 
-    const myTasks = useMemo(() => {
-        const query = search.trim().toLowerCase();
+  const counts = dashboard?.mine.byStatus || {};
+  const hasFilters = Object.keys(DEFAULT_FILTERS).some((key) => filters[key] !== DEFAULT_FILTERS[key]);
 
-        return tasks
-            .filter((task) => task.assignee?.id === CURRENT_USER_ID)
-            .filter((task) => {
-                const project = mockProjects.find(
-                    (item) => item.id === task.projectId,
-                );
+  function changeFilters(changes) {
+    setFilters((current) => ({ ...current, ...changes }));
+    setPage(1);
+  }
 
-                const matchesSearch =
-                    !query ||
-                    task.title.toLowerCase().includes(query) ||
-                    (task.description || "").toLowerCase().includes(query) ||
-                    (project?.name || "").toLowerCase().includes(query);
+  function refresh() {
+    reload();
+    reloadSummary();
+  }
 
-                const matchesStatus =
-                    status === "ALL" || task.status === status;
-                const matchesPriority =
-                    priority === "ALL" || task.priority === priority;
+  async function changeStatus(taskId, status) {
+    const task = data?.tasks.find((item) => item.id === taskId);
 
-                return matchesSearch && matchesStatus && matchesPriority;
-            })
-            .sort((a, b) => {
-                if (sortBy === "dueDate") {
-                    if (!a.dueDate) return 1;
-                    if (!b.dueDate) return -1;
-                    return new Date(a.dueDate) - new Date(b.dueDate);
-                }
+    try {
+      await updateTask(workspace.id, task.project.id, taskId, { status });
+    } catch (failure) {
+      toast.error(failure);
+    }
+    refresh();
+  }
 
-                if (sortBy === "priority") {
-                    const order = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
-                    return order[a.priority] - order[b.priority];
-                }
+  return (
+    <div className="stack">
+      <PageHeader description="The work assigned to you across all projects in this workspace." title="My tasks" />
 
-                return new Date(b.createdAt) - new Date(a.createdAt);
-            });
-    }, [tasks, search, status, priority, sortBy]);
+      <StatGrid label="Task summary">
+        <StatCard icon={FiList} label="Assigned to me" value={dashboard?.mine.total ?? 0} />
+        <StatCard icon={FiClock} label="In progress" tone="accent" value={counts.IN_PROGRESS ?? 0} />
+        <StatCard icon={FiAlertCircle} label="In review" tone="warning" value={counts.REVIEW ?? 0} />
+        <StatCard icon={FiCheckCircle} label="Completed" tone="success" value={counts.DONE ?? 0} />
+      </StatGrid>
 
-    const summary = [
-        {
-            label: "Assigned to me",
-            value: tasks.filter((task) => task.assignee?.id === CURRENT_USER_ID)
-                .length,
-            icon: <FiList />,
-        },
-        {
-            label: "In progress",
-            value: tasks.filter(
-                (task) =>
-                    task.assignee?.id === CURRENT_USER_ID &&
-                    task.status === "IN_PROGRESS",
-            ).length,
-            icon: <FiClock />,
-        },
-        {
-            label: "In review",
-            value: tasks.filter(
-                (task) =>
-                    task.assignee?.id === CURRENT_USER_ID &&
-                    task.status === "REVIEW",
-            ).length,
-            icon: <FiAlertCircle />,
-        },
-        {
-            label: "Completed",
-            value: tasks.filter(
-                (task) =>
-                    task.assignee?.id === CURRENT_USER_ID &&
-                    task.status === "DONE",
-            ).length,
-            icon: <FiCheckCircle />,
-        },
-    ];
+      <Toolbar
+        onClear={hasFilters ? () => changeFilters(DEFAULT_FILTERS) : null}
+        onSearchChange={(value) => changeFilters({ search: value })}
+        search={filters.search}
+        searchLabel="Search tasks or projects"
+        selects={[
+          {
+            label: "Filter by priority",
+            value: filters.priority,
+            options: [{ label: "All priorities", value: "" }, ...PRIORITY_OPTIONS],
+            onChange: (priority) => changeFilters({ priority }),
+          },
+          {
+            label: "Sort tasks",
+            value: filters.sort,
+            options: SORT_OPTIONS,
+            onChange: (sort) => changeFilters({ sort }),
+          },
+        ]}
+      />
+      <FilterChips
+        label="Filter by status"
+        onChange={(status) => changeFilters({ status })}
+        options={[{ label: "All", value: "" }, ...TASK_STATUS_OPTIONS]}
+        value={filters.status}
+      />
 
-    return (
-        <div className={styles.page}>
-            <header className={styles.header}>
-                <div>
-                    <p className={styles.eyebrow}>PERSONAL WORKSPACE</p>
-                    <h1>My Tasks</h1>
-                    <p className={styles.subtitle}>
-                        Keep track of the work assigned to you across projects.
-                    </p>
-                </div>
-                <span className={styles.taskCount}>
-                    {myTasks.length} {myTasks.length === 1 ? "task" : "tasks"}
-                </span>
-            </header>
+      {loading && <Loading label="Loading your tasks" rows={4} />}
+      {error && <LoadError error={error} onRetry={reload} />}
+      {data?.tasks.length === 0 && (
+        <Card>
+          <EmptyState icon={FiCheckCircle} title={hasFilters ? "No tasks found" : "Nothing assigned to you"}>
+            {hasFilters ? "Try changing your filters." : "Tasks appear here as soon as someone assigns one to you."}
+          </EmptyState>
+        </Card>
+      )}
+      {data?.tasks.length > 0 && (
+        <>
+          <TaskList canWrite onOpen={setOpenTask} onStatusChange={changeStatus} showProject tasks={data.tasks} />
+          <Pagination onChange={setPage} page={page} totalPages={data.pagination.totalPages} />
+        </>
+      )}
 
-            <section className={styles.summaryGrid} aria-label="Task summary">
-                {summary.map((item) => (
-                    <article className={styles.summaryCard} key={item.label}>
-                        <div className={styles.summaryIcon}>{item.icon}</div>
-                        <div>
-                            <p>{item.label}</p>
-                            <strong>{item.value}</strong>
-                        </div>
-                    </article>
-                ))}
-            </section>
-
-            <section className={styles.taskSection}>
-                <div className={styles.toolbar}>
-                    <input
-                        type="search"
-                        aria-label="Search my tasks"
-                        placeholder="Search tasks or projects..."
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                    />
-
-                    <select
-                        aria-label="Filter by status"
-                        value={status}
-                        onChange={(event) => setStatus(event.target.value)}
-                    >
-                        <option value="ALL">All statuses</option>
-                        {TASK_STATUS_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
-
-                    <select
-                        aria-label="Filter by priority"
-                        value={priority}
-                        onChange={(event) => setPriority(event.target.value)}
-                    >
-                        <option value="ALL">All priorities</option>
-                        {TASK_PRIORITY_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
-
-                    <select
-                        aria-label="Sort tasks"
-                        value={sortBy}
-                        onChange={(event) => setSortBy(event.target.value)}
-                    >
-                        <option value="dueDate">Due date</option>
-                        <option value="priority">Priority</option>
-                        <option value="createdAt">Recently created</option>
-                    </select>
-                </div>
-
-                {!loaded ? (
-                    <p className={styles.message}>Loading your tasks…</p>
-                ) : myTasks.length === 0 ? (
-                    <div className={styles.emptyState}>
-                        <FiCheckCircle />
-                        <h2>No tasks found</h2>
-                        <p>
-                            Try changing your filters, or check back when a task
-                            is assigned to you.
-                        </p>
-                    </div>
-                ) : (
-                    <div className={styles.taskList}>
-                        {myTasks.map((task) => {
-                            const project = mockProjects.find(
-                                (item) => item.id === task.projectId,
-                            );
-
-                            return (
-                                <article
-                                    className={styles.taskCard}
-                                    key={task.id}
-                                >
-                                    <div className={styles.taskMain}>
-                                        <h2>{task.title}</h2>
-                                        {task.description && (
-                                            <p>{task.description}</p>
-                                        )}
-                                        <span className={styles.projectName}>
-                                            {project?.name || "Project"}
-                                        </span>
-                                    </div>
-
-                                    <span
-                                        className={`${styles.status} ${styles[task.status]}`}
-                                    >
-                                        {STATUS_LABELS[task.status] ||
-                                            task.status}
-                                    </span>
-
-                                    <span
-                                        className={`${styles.priority} ${styles[task.priority]}`}
-                                    >
-                                        {task.priority}
-                                    </span>
-
-                                    <time className={styles.dueDate}>
-                                        {formatDate(task.dueDate)}
-                                    </time>
-                                </article>
-                            );
-                        })}
-                    </div>
-                )}
-            </section>
-        </div>
-    );
+      {openTask && (
+        <TaskPanel
+          onChanged={refresh}
+          onClose={() => setOpenTask(null)}
+          projectId={openTask.project.id}
+          taskId={openTask.id}
+        />
+      )}
+    </div>
+  );
 }

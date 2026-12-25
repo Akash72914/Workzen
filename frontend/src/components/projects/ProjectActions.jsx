@@ -1,93 +1,62 @@
-
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  FiMoreHorizontal,
-  FiExternalLink,
-  FiEdit2,
-  FiArchive,
-} from "react-icons/fi";
-
+import { useId } from "react";
+import { FiArchive, FiEdit2, FiExternalLink, FiMoreHorizontal, FiRotateCcw, FiTrash2 } from "react-icons/fi";
+import { Button } from "@/components/ui/Button";
 import styles from "./styles/ProjectActions.module.css";
 
-export function ProjectActions({ project, onOpen, onEdit, onArchive }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const menuRef = useRef(null);
+// The popover API closes the menu on Escape and outside clicks, and keeps it
+// above scrolling tables and neighbouring cards.
+export function ProjectActions({ actions, project }) {
+  const id = useId();
+  const isArchived = project.status === "ARCHIVED";
 
-  useEffect(() => {
-    function handleOutsideClick(event) {
-      if (!menuRef.current?.contains(event.target)) {
-        setIsOpen(false);
-      }
-    }
+  const items = [
+    { icon: FiExternalLink, label: "Open project", run: actions.onOpen },
+    ...(actions.canManage
+      ? [
+          { icon: FiEdit2, label: "Edit project", run: actions.onEdit },
+          {
+            icon: isArchived ? FiRotateCcw : FiArchive,
+            label: isArchived ? "Restore project" : "Archive project",
+            run: actions.onArchive,
+          },
+          { icon: FiTrash2, label: "Delete project", run: actions.onDelete, danger: true },
+        ]
+      : []),
+  ];
 
-    function handleEscape(event) {
-      if (event.key === "Escape") {
-        setIsOpen(false);
-      }
-    }
+  function place(event) {
+    if (event.newState !== "open") return;
 
-    document.addEventListener("mousedown", handleOutsideClick);
-    document.addEventListener("keydown", handleEscape);
+    const menu = event.currentTarget;
+    const button = menu.previousElementSibling.getBoundingClientRect();
+    const below = button.bottom + 6 + menu.offsetHeight < window.innerHeight;
 
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, []);
-
-  function handleAction(callback) {
-    setIsOpen(false);
-    callback?.(project);
+    menu.style.top = `${below ? button.bottom + 6 : button.top - menu.offsetHeight - 6}px`;
+    menu.style.left = `${Math.max(8, button.right - menu.offsetWidth)}px`;
   }
 
   return (
-    <div className={styles.container} ref={menuRef}>
-      <button
-        type="button"
-        className={styles.trigger}
-        aria-label={`Actions for ${project.name}`}
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen((current) => !current)}
-      >
-        <FiMoreHorizontal size={19} />
-      </button>
-
-      {isOpen && (
-        <div className={styles.menu} role="menu">
+    <div className={styles.container}>
+      <Button aria-label={`Actions for ${project.name}`} popoverTarget={id} size="icon" variant="ghost">
+        <FiMoreHorizontal aria-hidden="true" />
+      </Button>
+      <div className={styles.menu} id={id} onToggle={place} popover="auto">
+        {items.map(({ danger, icon: Icon, label, run }) => (
           <button
+            className={danger ? styles.danger : ""}
+            key={label}
+            onClick={(event) => {
+              event.currentTarget.parentElement.hidePopover();
+              run(project);
+            }}
             type="button"
-            role="menuitem"
-            onClick={() => handleAction(onOpen)}
           >
-            <FiExternalLink size={15} />
-            <span>Open project</span>
+            <Icon aria-hidden="true" /> {label}
           </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handleAction(onEdit)}
-          >
-            <FiEdit2 size={15} />
-            <span>Edit project</span>
-          </button>
-
-          {project.status !== "ARCHIVED" && (
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.archiveAction}
-              onClick={() => handleAction(onArchive)}
-            >
-              <FiArchive size={15} />
-              <span>Archive project</span>
-            </button>
-          )}
-        </div>
-      )}
+        ))}
+      </div>
     </div>
   );
 }

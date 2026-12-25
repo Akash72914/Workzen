@@ -4,11 +4,12 @@ import { useRef, useState } from "react";
 import { FiSearch, FiX } from "react-icons/fi";
 import styles from "./styles/SearchField.module.css";
 
-export function SearchField({ className = "", onChange, onResultSelect, results = [], value }) {
+export function SearchField({ className = "", onChange, onResultSelect, loading = false, results = [], value }) {
   const inputRef = useRef(null);
   const [activeResult, setActiveResult] = useState({ query: "", index: -1 });
   const activeIndex = activeResult.query === value ? activeResult.index : -1;
-  const showResults = value.trim().length > 0;
+  const [isFocused, setIsFocused] = useState(false);
+  const showResults = isFocused && value.trim().length > 0;
 
   function updateActiveIndex(nextIndex) {
     setActiveResult((current) => {
@@ -38,7 +39,13 @@ export function SearchField({ className = "", onChange, onResultSelect, results 
   }
 
   return (
-    <div className={`${styles.search} ${className}`}>
+    <div
+      className={`glass-well ${styles.search} ${className}`}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setIsFocused(false);
+      }}
+      onFocus={() => setIsFocused(true)}
+    >
       <FiSearch aria-hidden="true" className={styles.searchIcon} />
       <button aria-label="Open search" className={styles.searchTrigger} onClick={() => inputRef.current?.focus()} type="button">
         <FiSearch aria-hidden="true" />
@@ -48,7 +55,7 @@ export function SearchField({ className = "", onChange, onResultSelect, results 
         aria-autocomplete="list"
         aria-controls={showResults ? `dashboard-search-${results.length ? "listbox" : "status"}` : undefined}
         aria-expanded={showResults}
-        aria-label="Search project names and task titles"
+        aria-label="Search projects and tasks"
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Search projects, tasks..."
@@ -88,7 +95,7 @@ export function SearchField({ className = "", onChange, onResultSelect, results 
           </div>
         ) : (
           <div className={styles.results} id="dashboard-search-status">
-            <p className={styles.noResults} role="status">No projects or tasks match “{value}”.</p>
+            <p className={styles.noResults} role="status">{loading ? "Searching…" : `No projects or tasks match “${value}”.`}</p>
           </div>
         )
       )}

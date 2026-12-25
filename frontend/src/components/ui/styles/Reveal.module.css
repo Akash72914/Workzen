@@ -1,0 +1,11 @@
+.reveal {
+  min-width: 0;
+  animation: rise 500ms var(--ease-spring) backwards;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

@@ -1,6 +1,7 @@
 import {
     getMyNotifications,
     getUnreadNotificationCount,
+    markAllNotificationsAsRead,
     markNotificationAsRead,
 } from "../services/notification.service.js";
 
@@ -8,9 +9,15 @@ export const notificationsController = async (req, res) => {
     try {
         const page = req.query.page;
         const limit = req.query.limit;
+        const unreadOnly = req.query.unread === "true";
         const userId = req.user.id;
 
-        const result = await getMyNotifications({ userId, page, limit });
+        const result = await getMyNotifications({
+            userId,
+            page,
+            limit,
+            unreadOnly,
+        });
 
         return res.status(200).json({
             success: true,
@@ -54,6 +61,16 @@ export const markNotificationAsReadController = async (req, res) => {
             .status(500)
             .json({ success: false, message: "Internal server error" });
     }
+};
+
+export const markAllNotificationsAsReadController = async (req, res) => {
+    const count = await markAllNotificationsAsRead({ userId: req.user.id });
+
+    return res.status(200).json({
+        success: true,
+        message: "All notifications marked as read",
+        count,
+    });
 };
 
 export const getUnreadNotificationCountController = async (req, res) => {

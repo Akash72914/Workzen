@@ -69,6 +69,8 @@ export const requireWorkspaceMember = async (req, res, next) => {
                 });
         }
 
+        req.workspaceRole = membership.role;
+
         next();
     } catch (error) {
         console.error("Workspace membership error:", error);

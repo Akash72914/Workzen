@@ -1,0 +1,134 @@
+.fullPage {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+}
+
+.loader {
+  animation: breathe 1s ease-in-out infinite alternate;
+}
+
+.mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 13px;
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.page {
+  display: grid;
+  width: min(1040px, 100%);
+  min-height: 100dvh;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 28px;
+  margin: 0 auto;
+  padding: 28px;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  min-height: 540px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 34px;
+  overflow: hidden;
+  border-radius: var(--radius-sheet);
+}
+
+.stage::after {
+  position: absolute;
+  z-index: 0;
+  right: -90px;
+  bottom: -110px;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: var(--brand-gradient);
+  content: "";
+  filter: blur(80px);
+  opacity: 0.55;
+}
+
+.stage > * {
+  position: relative;
+  z-index: 1;
+}
+
+.stage p {
+  color: #d3d5e4;
+}
+
+.stage .headline {
+  margin-bottom: 12px;
+  color: #fff;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.card {
+  padding: 34px;
+  border-radius: var(--radius-sheet);
+}
+
+.card h1 {
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.subtitle,
+.switch {
+  color: var(--color-text-secondary);
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0 20px;
+}
+
+.switch a {
+  color: var(--color-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (max-width: 760px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    padding: 16px;
+  }
+
+  .stage {
+    min-height: 0;
+    gap: 22px;
+    padding: 24px;
+  }
+
+  .card {
+    padding: 24px;
+  }
+}

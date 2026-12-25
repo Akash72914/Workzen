@@ -15,11 +15,13 @@ export const addProjectMemberController = async (req, res) => {
             projectId,
             userId,
             role,
+            actorId: req.user.id,
         });
 
         return res.status(201).json({
             success: true,
             message: "Project member added successfully",
+            member,
         });
     } catch (error) {
         console.error("Add project member error:", error);
@@ -121,6 +123,7 @@ export const removeProjectMemberController = async (req, res) => {
             workspaceId,
             projectId,
             memberId,
+            actorId: req.user.id,
         });
 
         return res.status(200).json({

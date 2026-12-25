@@ -1,70 +1,36 @@
-import { FiCalendar, FiFlag, FiUser } from "react-icons/fi";
-import styles from "./styles/ProjectOverview.module.css";
-
-function formatDate(date) {
-  if (!date) return "Not set";
-
-  return new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${date}T00:00:00`));
-}
+import { Card, CardHeader } from "@/components/ui/Card";
+import { ProgressRing } from "@/components/ui/Progress";
+import { formatDay } from "@/utils/format";
+import styles from "./styles/ProjectDetailsPage.module.css";
 
 export function ProjectOverview({ project }) {
+  const managers = project.members.filter((member) => member.role === "MANAGER");
+  const details = [
+    [managers.length > 1 ? "Managers" : "Manager", managers.map((member) => member.user.name).join(", ") || "Not set"],
+    ["Start date", formatDay(project.startDate)],
+    ["Due date", formatDay(project.dueDate)],
+    ["Created", formatDay(project.createdAt)],
+  ];
+
   return (
-    <section className={styles.card}>
-      <div className={styles.heading}>
-        <h2>Project overview</h2>
-        <p>Basic information about this project.</p>
-      </div>
-
-      <div className={styles.progressSection}>
-        <div className={styles.progressHeading}>
-          <span>Overall progress</span>
-          <strong>{project.progress}%</strong>
-        </div>
-
-        <div
-          className={styles.progressTrack}
-          role="progressbar"
-          aria-label="Overall project progress"
-          aria-valuenow={project.progress}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <div
-            className={styles.progressFill}
-            style={{ width: `${project.progress}%` }}
-          />
-        </div>
-
+    <Card>
+      <CardHeader description="Basic information about this project." title="Project overview" />
+      <div className={styles.progress}>
+        <ProgressRing label="Overall project progress" value={project.progress} />
         <p>
-          {project.completedTasks} of {project.totalTasks} tasks completed
+          {project.totalTasks
+            ? `${project.completedTasks} of ${project.totalTasks} tasks completed`
+            : "Progress appears once the project has tasks."}
         </p>
       </div>
-
-      <div className={styles.details}>
-        <div>
-          <span><FiUser size={15} /> Project manager</span>
-          <strong>{project.owner.name}</strong>
-        </div>
-
-        <div>
-          <span><FiCalendar size={15} /> Start date</span>
-          <strong>{formatDate(project.startDate)}</strong>
-        </div>
-
-        <div>
-          <span><FiCalendar size={15} /> Due date</span>
-          <strong>{formatDate(project.dueDate)}</strong>
-        </div>
-
-        <div>
-          <span><FiFlag size={15} /> Priority</span>
-          <strong>{project.priority}</strong>
-        </div>
-      </div>
-    </section>
+      <dl className={styles.details}>
+        {details.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   );
 }
