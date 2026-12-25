@@ -1,0 +1,251 @@
+/* Always dark, in both themes. The gradient of the light theme is too dark for text on navy, so text uses a lighter one. */
+.content {
+  --text-gradient: linear-gradient(110deg, #98a4ff, #bda3ff);
+
+  position: relative;
+  display: flex;
+  width: var(--content-width);
+  height: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.brand,
+.eyebrow,
+.headline,
+.description,
+.statement {
+  animation: enter 600ms var(--ease-spring) var(--delay, 0ms) backwards;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 13px;
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.eyebrow {
+  --delay: 80ms;
+
+  color: #b4b8cc;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.headline {
+  --delay: 160ms;
+
+  max-width: 680px;
+  margin: clamp(10px, 2vh, 18px) 0 clamp(10px, 2vh, 20px);
+  color: #fff;
+  font-size: clamp(28px, min(3.3vw, 6.4vh), 54px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+}
+
+/* Every ending lies in the same grid cell, so the longest one sets the size and nothing moves when they change. */
+.phrases {
+  display: grid;
+}
+
+.phrase {
+  /* Room for descenders, which the clipped gradient would cut off. */
+  padding-bottom: 0.14em;
+  background: var(--text-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(0.4em);
+  transition:
+    opacity 150ms ease-out,
+    transform 300ms var(--ease-spring);
+}
+
+.previous {
+  transform: translateY(-0.4em);
+}
+
+.current {
+  opacity: 1;
+  transform: none;
+  /* Waits until the previous ending is almost gone, so that the two never overlap as a blur of letters. */
+  transition:
+    opacity 300ms ease-out 120ms,
+    transform 380ms var(--ease-spring) 120ms;
+}
+
+.description {
+  --delay: 260ms;
+
+  max-width: 500px;
+  margin-bottom: clamp(16px, 3.6vh, 36px);
+  color: #c3c6d9;
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+
+.statement {
+  --delay: 640ms;
+
+  position: relative;
+  padding-top: clamp(14px, 2.4vh, 22px);
+  color: #b4b8cc;
+  font-weight: 500;
+}
+
+.statement::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgb(143 155 255 / 55%), rgb(255 255 255 / 10%) 55%, transparent);
+  content: "";
+}
+
+.statement strong {
+  background: var(--text-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 600;
+}
+
+/* Dots, a gentle light behind the headline and two slowly drifting glows. They are sized against the page, not the card, so they keep
+   their shape while the card stretches. */
+.ambient,
+.ambient::before,
+.ambient::after {
+  position: absolute;
+  pointer-events: none;
+}
+
+.ambient {
+  inset: 0;
+  background:
+    radial-gradient(rgb(255 255 255 / 7%) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    radial-gradient(34cqw 26cqw at 16cqw 36%, rgb(99 102 241 / 20%), transparent 72%);
+}
+
+.ambient::before,
+.ambient::after {
+  width: 52cqw;
+  height: 52cqw;
+  border-radius: 50%;
+  content: "";
+}
+
+.ambient::before {
+  top: -24cqw;
+  right: -16cqw;
+  background: radial-gradient(closest-side, rgb(99 102 241 / 50%), rgb(99 102 241 / 16%) 55%, transparent);
+  animation: float-a 26s ease-in-out infinite alternate;
+}
+
+.ambient::after {
+  bottom: -30cqw;
+  left: -14cqw;
+  background: radial-gradient(closest-side, rgb(139 92 246 / 32%), rgb(139 92 246 / 12%) 55%, transparent);
+  animation: float-b 32s ease-in-out infinite alternate;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes float-a {
+  to {
+    transform: translate3d(-9cqw, 6cqw, 0) scale(1.14);
+  }
+}
+
+@keyframes float-b {
+  to {
+    transform: translate3d(12cqw, -5cqw, 0) scale(1.1);
+  }
+}
+
+@media (max-width: 1000px) {
+  .headline {
+    font-size: clamp(23px, 3vw, 30px);
+  }
+}
+
+@media (max-width: 760px) {
+  .content {
+    gap: 14px;
+  }
+
+  .mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    font-size: 16px;
+  }
+
+  .eyebrow,
+  .description,
+  .statement {
+    display: none;
+  }
+
+  .headline {
+    margin: 0 0 12px;
+    font-size: clamp(21px, 6.2vw, 34px);
+  }
+
+  .ambient {
+    background: none;
+  }
+
+  .ambient::before,
+  .ambient::after {
+    width: 90cqw;
+    height: 90cqw;
+    animation: none;
+  }
+
+  .ambient::before {
+    top: -55cqw;
+    right: -35cqw;
+  }
+
+  .ambient::after {
+    bottom: -65cqw;
+    left: -35cqw;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand,
+  .eyebrow,
+  .headline,
+  .description,
+  .statement,
+  .ambient::before,
+  .ambient::after {
+    animation: none;
+  }
+}

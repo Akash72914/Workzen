@@ -5,6 +5,13 @@
   gap: 6px;
 }
 
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .field label {
   font-size: 13px;
   font-weight: 600;
@@ -61,6 +68,41 @@
 .control[readonly] {
   cursor: default;
   opacity: 0.8;
+}
+
+.password {
+  position: relative;
+}
+
+.password .control {
+  padding-right: 46px;
+}
+
+/* Edge adds its own button. */
+.password .control::-ms-reveal {
+  display: none;
+}
+
+.reveal {
+  position: absolute;
+  top: 0;
+  right: 3px;
+  bottom: 0;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  margin: auto 0;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 16px;
+  transition: color 200ms var(--ease-spring);
+}
+
+.reveal:hover {
+  color: var(--color-text-primary);
 }
 
 textarea.control {

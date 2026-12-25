@@ -4,6 +4,7 @@ import { startTransition, useEffect, useOptimistic } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { AuthForm } from "./AuthForm";
+import { AuthHero } from "./AuthHero";
 import { FullPageState } from "./FullPageState";
 import styles from "./styles/Auth.module.css";
 
@@ -40,16 +41,7 @@ export function AuthScreen() {
 
   return (
     <main className={styles.page}>
-      <section className={`glass-dark ${styles.stage} ${mode === "register" ? styles.stageRight : ""}`}>
-        <span className={styles.brand}>
-          <span aria-hidden="true" className={`bg-brand-gradient ${styles.mark}`}>W</span>
-          Workzen
-        </span>
-        <div>
-          <p className={styles.headline}>A calmer way to move your team’s work forward.</p>
-          <p>Plan projects, share the work and see what is due next, all in one place.</p>
-        </div>
-      </section>
+      <AuthHero className={`${styles.stage} ${mode === "register" ? styles.stageRight : ""}`} />
 
       <AuthForm active={mode === "register"} mode="register" onSwitch={switchTo} query={query} />
       <AuthForm active={mode === "login"} mode="login" onSwitch={switchTo} query={query} />

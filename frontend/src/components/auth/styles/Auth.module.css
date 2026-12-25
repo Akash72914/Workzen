@@ -18,32 +18,35 @@
   font-weight: 750;
 }
 
-/* Two halves of the screen, each with a form in its centre. */
+/* The Workzen card takes the larger part of the screen. The forms are centred in what it leaves free: sign-up on the left when the
+   card is on the right, sign-in on the right when it is on the left. */
 .page {
+  --hero: 55;
+  --free: calc((100 - var(--hero)) * 1%);
+
   position: relative;
   display: grid;
-  min-height: 100dvh;
-  grid-template-columns: 1fr 1fr;
+  min-height: max(100dvh, 620px);
+  grid-template-columns: var(--free) 1fr var(--free);
   place-items: center;
   overflow-x: clip;
   container-type: inline-size;
 }
 
-/* A big card that fills one half, apart from a small margin, and covers the form in it. The edge in front starts first and the other one
-   follows, which stretches the card a little on its way. */
+/* A big card with a small margin, which covers the form that is not in use. The edge in front starts first and the other one follows,
+   which stretches the card a little on its way. */
 .stage {
   --margin: 16px;
-  --space: clamp(30px, 4.5cqw, 64px);
+  --space: clamp(26px, min(4.4cqw, 6vh), 64px);
+  /* The normal width inside the card, so that the text does not wrap anew while it stretches. */
+  --content-width: calc(var(--hero) * 1cqw - 2 * var(--margin) - 2 * var(--space) - 2px);
 
   position: absolute;
   z-index: 1;
   top: var(--margin);
-  right: calc(50% + var(--margin));
+  right: calc(var(--free) + var(--margin));
   bottom: var(--margin);
   left: var(--margin);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   padding: var(--space);
   overflow: hidden;
   border-radius: 32px;
@@ -57,64 +60,27 @@
 .page .stage {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), var(--shadow-overlay);
   /* Opaque, so that the covered form does not shine through. */
-  background: #20222f;
+  background: #10111f;
 }
 
 .stageRight {
   right: var(--margin);
-  left: calc(50% + var(--margin));
+  left: calc(var(--free) + var(--margin));
   transition:
     right 560ms var(--ease-slide),
     left 560ms var(--ease-slide) 110ms;
 }
 
-.stage::after {
-  position: absolute;
-  z-index: 0;
-  right: -90px;
-  bottom: -110px;
-  width: 340px;
-  height: 340px;
-  border-radius: 50%;
-  background: var(--brand-gradient);
-  content: "";
-  filter: blur(80px);
-  opacity: 0.55;
-}
-
-.stage > * {
-  position: relative;
-  z-index: 1;
-  /* The normal width of the card, so that the text does not wrap anew while it stretches. */
-  width: calc(50cqw - 2 * var(--margin) - 2 * var(--space) - 2px);
-}
-
-.stage p {
-  color: #d3d5e4;
-}
-
-.stage .headline {
-  margin-bottom: 12px;
-  color: #fff;
-  font-size: clamp(26px, 3vw, 36px);
-  font-weight: 750;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 18px;
-  font-weight: 700;
-}
-
 .card {
-  width: min(440px, 100% - 48px);
+  width: min(430px, 100% - 48px);
   margin: 24px 0;
-  padding: 34px;
-  border-radius: var(--radius-sheet);
+  padding: 36px;
+  border-radius: 26px;
+  grid-area: 1 / 1;
+}
+
+.card:last-child {
+  grid-column: 3;
 }
 
 /* Hidden only once the Workzen card has arrived. */
@@ -140,8 +106,44 @@
 
 .form {
   display: grid;
-  gap: 16px;
-  margin: 24px 0 20px;
+  gap: 18px;
+  margin: 26px 0 22px;
+}
+
+.form input {
+  min-height: 46px;
+  border-radius: 12px;
+  transition-duration: 220ms;
+}
+
+.forgot {
+  padding: 4px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-accent);
+  font-size: 13px;
+  font-weight: 600;
+  transition: color 200ms var(--ease-spring);
+}
+
+.forgot:hover,
+.switch a:hover {
+  color: var(--color-project-violet);
+}
+
+.submit {
+  min-height: 46px;
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.submit:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .switch a {
@@ -149,6 +151,7 @@
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
+  transition: color 200ms var(--ease-spring);
 }
 
 @keyframes breathe {
@@ -164,22 +167,34 @@
   }
 }
 
+@media (max-width: 1000px) {
+  .page {
+    --hero: 50;
+  }
+
+  .card {
+    width: min(430px, 100% - 32px);
+    padding: 26px;
+  }
+}
+
 @media (max-width: 760px) {
   .page {
+    min-height: 100dvh;
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
     gap: 16px;
     padding: 16px;
   }
 
-  /* No room for two halves: the Workzen card stays on top and the form changes below it. */
+  /* No room side by side: the Workzen card stays on top and the form changes below it. */
   .stage {
-    --space: 24px;
+    --space: 22px;
+    --content-width: auto;
 
     position: relative;
     inset: auto;
     width: 100%;
-    gap: 22px;
     border-radius: var(--radius-sheet);
   }
 
@@ -187,15 +202,16 @@
     box-shadow: var(--shadow-card);
   }
 
-  .stage > * {
-    width: auto;
-  }
-
   .card {
     width: 100%;
     margin: 0;
     padding: 24px;
+    grid-area: auto;
     animation: appear 360ms var(--ease-spring);
+  }
+
+  .card:last-child {
+    grid-column: auto;
   }
 
   .covered {

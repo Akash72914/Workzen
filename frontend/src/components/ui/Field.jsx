@@ -1,13 +1,17 @@
-import { useId } from "react";
+import { useId, useState } from "react";
+import { FiEye, FiEyeOff } from "react-icons/fi";
 import styles from "./styles/Field.module.css";
 
-function Field({ children, className = "", error, hint, id, label, required }) {
+function Field({ action, children, className = "", error, hint, id, label, required }) {
   return (
     <div className={`${styles.field} ${className}`}>
-      <label htmlFor={id}>
-        {label}
-        {required && <span aria-hidden="true"> *</span>}
-      </label>
+      <div className={styles.labelRow}>
+        <label htmlFor={id}>
+          {label}
+          {required && <span aria-hidden="true"> *</span>}
+        </label>
+        {action}
+      </div>
       {children}
       {(error || hint) && (
         <small className={error ? styles.error : ""} id={`${id}-note`}>
@@ -39,6 +43,28 @@ export function Input(props) {
   return (
     <Field {...wrapper}>
       <input className={styles.control} {...control} />
+    </Field>
+  );
+}
+
+// `action` is shown at the end of the label row, for example a link.
+export function PasswordInput({ action, ...props }) {
+  const { control, wrapper } = useField(props);
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <Field action={action} {...wrapper}>
+      <div className={styles.password}>
+        <input className={styles.control} {...control} type={visible ? "text" : "password"} />
+        <button
+          aria-label={visible ? "Hide password" : "Show password"}
+          className={styles.reveal}
+          onClick={() => setVisible(!visible)}
+          type="button"
+        >
+          {visible ? <FiEyeOff aria-hidden="true" /> : <FiEye aria-hidden="true" />}
+        </button>
+      </div>
     </Field>
   );
 }
