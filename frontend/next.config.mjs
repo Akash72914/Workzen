@@ -29,6 +29,11 @@ const nextConfig = {
   poweredByHeader: false,
   // The Docker image runs the self-contained server. "npm start" does not need it.
   output: process.env.BUILD_STANDALONE ? "standalone" : undefined,
+  experimental: {
+    // Project pages only hold the project ID, so the browser may reuse them for
+    // 5 minutes. The project itself is always loaded from the API.
+    staleTimes: { dynamic: 300 },
+  },
   async headers() {
     return [
       {

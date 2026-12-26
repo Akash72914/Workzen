@@ -26,7 +26,7 @@ export function NotificationList({ limit = 20, paginated = false, unreadOnly = f
   const { refreshUnread, unreadCount } = useDashboardShell();
   const toast = useToast();
   const [page, setPage] = useState(1);
-  const { data, error, loading, reload } = useApi(`notifications:${unreadOnly}:${page}`, () =>
+  const { data, error, loading, reload } = useApi(`notifications:${limit}:${unreadOnly}:${page}`, () =>
     getNotifications({ page, limit, unread: unreadOnly || undefined }),
   );
 

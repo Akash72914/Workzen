@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FiColumns, FiList, FiPlus } from "react-icons/fi";
 import { useToast } from "@/components/providers/ToastProvider";
 import { TaskPanel } from "@/components/tasks/TaskPanel";
@@ -34,6 +34,7 @@ export function ProjectTasks({ canWrite, initialTaskId, onChanged, project }) {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [page, setPage] = useState(1);
   const [view, setView] = useState("board");
+  const savesInProgress = useRef(0);
   // null: closed, { id: null }: new task, { id }: existing task
   const [panel, setPanel] = useState(initialTaskId ? { id: initialTaskId } : null);
   const { data, error, loading, reload, setData } = useApi(`tasks:${project.id}`, () =>
@@ -79,14 +80,18 @@ export function ProjectTasks({ canWrite, initialTaskId, onChanged, project }) {
 
     // Move the card right away, and back again if the server refuses.
     setStatus(status);
+    savesInProgress.current += 1;
 
     try {
       await updateTask(workspace.id, project.id, taskId, { status });
-      onChanged();
     } catch (failure) {
       setStatus(previous.status);
       toast.error(failure);
     }
+
+    // Reloading while another card is being saved would move that card back.
+    savesInProgress.current -= 1;
+    if (savesInProgress.current === 0) refresh();
   }
 
   const listProps = {

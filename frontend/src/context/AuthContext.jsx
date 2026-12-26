@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { clearApiCache } from "@/hooks/useApi";
 import { setSessionExpiredHandler } from "@/services/api";
 import * as authService from "@/services/auth.service";
 
@@ -12,7 +13,10 @@ export function AuthProvider({ children }) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    setSessionExpiredHandler(() => setState({ status: "ready", user: null }));
+    setSessionExpiredHandler(() => {
+      clearApiCache();
+      setState({ status: "ready", user: null });
+    });
 
     let active = true;
 
@@ -40,9 +44,14 @@ export function AuthProvider({ children }) {
       setState({ status: "loading", user: null });
       setAttempt((current) => current + 1);
     },
-    login: async (credentials) => setUser(await authService.login(credentials)),
+    login: async (credentials) => {
+      const user = await authService.login(credentials);
+      clearApiCache();
+      setUser(user);
+    },
     logout: async () => {
       await authService.logout();
+      clearApiCache();
       setUser(null);
     },
   };

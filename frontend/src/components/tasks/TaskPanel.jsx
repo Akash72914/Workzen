@@ -35,7 +35,7 @@ export function TaskPanel({ onChanged, onClose, projectId, taskId }) {
     ]);
 
     return { project, task };
-  });
+  }, { cached: false });
 
   const canWrite = data ? getProjectRole({ canManage, project: data.project, user }).canWrite : false;
   const task = data?.task;

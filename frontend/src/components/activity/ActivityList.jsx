@@ -7,7 +7,7 @@ import { LoadError } from "@/components/ui/Alert";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, Loading } from "@/components/ui/EmptyState";
-import { useApi } from "@/hooks/useApi";
+import { readApiCache, useApi } from "@/hooks/useApi";
 import { describeActivity, timeAgo } from "@/utils/format";
 import styles from "./styles/ActivityList.module.css";
 
@@ -41,7 +41,8 @@ export function ActivityItems({ activities, linked = true }) {
 
 // fetchPage(page) resolves to { activities, pagination: { hasMore } }.
 export function ActivityList({ cacheKey, fetchPage }) {
-  const [pages, setPages] = useState(1);
+  // Coming back to a list that was extended shows all of it again.
+  const [pages, setPages] = useState(() => readApiCache(cacheKey)?.pages ?? 1);
   const { data, error, loading, reload } = useApi(cacheKey, async () => {
     const results = [];
     for (let page = 1; page <= pages; page += 1) results.push(await fetchPage(page));
@@ -49,6 +50,7 @@ export function ActivityList({ cacheKey, fetchPage }) {
     return {
       activities: results.flatMap((result) => result.activities),
       hasMore: results.at(-1).pagination.hasMore,
+      pages,
     };
   });
 
