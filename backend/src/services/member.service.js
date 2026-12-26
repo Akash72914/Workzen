@@ -1,13 +1,26 @@
 import prisma from "../config/prisma.js";
 import { createActivity } from "./activity.service.js";
+import { invalidateWorkspace } from "./cache.service.js";
 import { createNotification } from "./notification.service.js";
 import { isUniqueViolation } from "../utils/errors.js";
 
 // Leaving a workspace also ends every project membership inside it. Without
 // this, someone who is added back later would silently regain their old
 // projects, and open tasks would stay assigned to a person who cannot see them.
-const removeMembership = ({ member, workspaceId, actorId }) =>
-    prisma.$transaction(async (tx) => {
+const removeMembership = async ({ member, workspaceId, actorId }) => {
+    // Their teams and task lists change as well.
+    const projects = await prisma.project.findMany({
+        where: {
+            workspaceId,
+            OR: [
+                { members: { some: { userId: member.userId } } },
+                { tasks: { some: { assigneeId: member.userId } } },
+            ],
+        },
+        select: { id: true },
+    });
+
+    const removed = await prisma.$transaction(async (tx) => {
         await tx.projectMember.deleteMany({
             where: {
                 userId: member.userId,
@@ -58,6 +71,14 @@ const removeMembership = ({ member, workspaceId, actorId }) =>
 
         return removedMember;
     });
+
+    await invalidateWorkspace(
+        workspaceId,
+        projects.map((project) => project.id),
+    );
+
+    return removed;
+};
 
 export const addWorkspaceMember = async ({
     workspaceId,
@@ -156,7 +177,10 @@ export const addWorkspaceMember = async ({
     };
 
     try {
-        return await prisma.$transaction(addMember);
+        const member = await prisma.$transaction(addMember);
+        await invalidateWorkspace(workspaceId);
+
+        return member;
     } catch (error) {
         // Two simultaneous requests can both pass the check above.
         if (isUniqueViolation(error)) {
@@ -243,6 +267,8 @@ export const updateMemberRole = async ({ workspaceId, memberId, role }) => {
             },
         },
     });
+
+    await invalidateWorkspace(workspaceId);
 
     return updatedMember;
 };

@@ -19,6 +19,9 @@ const env = {
     DATABASE_URL: url.href,
     JWT_SECRET: "test-only-secret-with-more-than-32-characters",
     CORS_ORIGINS: "http://allowed.example",
+    // Never the cache from .env. The tests start their own, see test/helpers.js.
+    REDIS_URL: "",
+    REDIS_ENABLED: "",
 };
 
 const run = (command, args) => {

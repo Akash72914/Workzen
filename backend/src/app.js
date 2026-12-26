@@ -4,6 +4,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import env from "./config/env.js";
 import prisma from "./config/prisma.js";
+import { getRedisStatus } from "./config/redis.js";
 import { apiLimiter } from "./middleware/rateLimit.middleware.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
 import authRouter from "./routes/auth.routes.js";
@@ -39,7 +40,8 @@ app.get("/", (req, res) => {
 app.get("/api/health", async (req, res) => {
     try {
         await prisma.$queryRaw`SELECT 1`;
-        res.json({ success: true, status: "ok" });
+        // The cache is optional, so losing it does not make the API unhealthy.
+        res.json({ success: true, status: "ok", cache: getRedisStatus() });
     } catch (error) {
         console.error("Health check failed:", error.message);
         res.status(503).json({ success: false, status: "unavailable" });

@@ -1,5 +1,6 @@
 import prisma from "../config/prisma.js";
 import { createActivity } from "./activity.service.js";
+import { invalidateWorkspace } from "./cache.service.js";
 import { createNotification } from "./notification.service.js";
 import { isUniqueViolation } from "../utils/errors.js";
 
@@ -101,7 +102,10 @@ export const addProjectMember = async ({
     };
 
     try {
-        return await prisma.$transaction(addMember);
+        const member = await prisma.$transaction(addMember);
+        await invalidateWorkspace(workspaceId, [projectId]);
+
+        return member;
     } catch (error) {
         // Two simultaneous requests can both pass the check above.
         if (isUniqueViolation(error)) {
@@ -206,6 +210,8 @@ export const updateProjectMemberRole = async ({
         },
     });
 
+    await invalidateWorkspace(workspaceId, [projectId]);
+
     return updatedMember;
 };
 
@@ -243,7 +249,7 @@ export const removeProjectMember = async ({
         throw new Error("Project member not found");
     }
 
-    return prisma.$transaction(async (tx) => {
+    const removedMember = await prisma.$transaction(async (tx) => {
         const deletedMember = await tx.projectMember.delete({
             where: {
                 id: memberId,
@@ -288,4 +294,8 @@ export const removeProjectMember = async ({
 
         return deletedMember;
     });
+
+    await invalidateWorkspace(workspaceId, [projectId]);
+
+    return removedMember;
 };

@@ -1,5 +1,8 @@
 import prisma from "../config/prisma.js";
 import { accessibleProjects } from "../utils/access.js";
+import { remember } from "../utils/cache.js";
+import { dashboardCache } from "./cache.service.js";
+import { getAccessibleProjectIds } from "./project.service.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -9,14 +12,30 @@ const countBy = (groups, field) =>
 const sum = (counts) =>
     Object.values(counts).reduce((total, count) => total + count, 0);
 
-// Archived projects are finished business and would distort every number here.
 export const getWorkspaceDashboard = async ({
     workspaceId,
     userId,
     workspaceRole,
     today = new Date().toISOString().slice(0, 10),
 }) => {
-    const projectScope = accessibleProjects({ workspaceId, userId, workspaceRole });
+    const projectIds = await getAccessibleProjectIds({
+        workspaceId,
+        userId,
+        workspaceRole,
+    });
+
+    return remember({
+        ...dashboardCache({ workspaceId, userId, projectIds, today }),
+        load: () => loadDashboard({ workspaceId, userId, projectIds, today }),
+    });
+};
+
+// Archived projects are finished business and would distort every number here.
+const loadDashboard = async ({ workspaceId, userId, projectIds, today }) => {
+    const projectScope = {
+        workspaceId,
+        ...(projectIds && { id: { in: projectIds } }),
+    };
     const taskScope = {
         project: { ...projectScope, status: { not: "ARCHIVED" } },
     };

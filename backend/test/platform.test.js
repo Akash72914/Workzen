@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 process.env.AUTH_RATE_LIMIT = "5";
-const { Client, createUser, password } = await import("./helpers.js");
+const { Client, createUser, password, usesRedis } = await import("./helpers.js");
 
 test("security headers, CORS, health and unknown routes", async () => {
     const guest = new Client();
     const health = await guest.send("GET", "/api/health");
     assert.equal(health.status, 200);
+    assert.deepEqual(health.data, { success: true, status: "ok", cache: usesRedis ? "ok" : "disabled" });
     assert.equal(health.headers.get("x-powered-by"), null);
     assert.equal(health.headers.get("x-content-type-options"), "nosniff");
     assert.ok(health.headers.get("content-security-policy"));

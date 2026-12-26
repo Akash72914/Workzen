@@ -1,7 +1,13 @@
 import prisma from "../config/prisma.js";
-import { accessibleProjects } from "../utils/access.js";
+import { accessibleProjects, isWorkspaceManager } from "../utils/access.js";
+import { remember } from "../utils/cache.js";
 import { assertDateOrder, toDate } from "../utils/dates.js";
 import { createActivity } from "./activity.service.js";
+import {
+    invalidateWorkspace,
+    projectDetailsCache,
+    workspaceProjectsCache,
+} from "./cache.service.js";
 
 const projectSelect = {
     id: true,
@@ -111,9 +117,28 @@ export const createProject = async ({
         return created;
     });
 
+    await invalidateWorkspace(workspaceId);
+
     const [result] = await withProgress([project]);
 
     return result;
+};
+
+// The projects a member may see, or null for owners and admins, who see them all.
+// Never cached: this decides which cached data the member gets.
+export const getAccessibleProjectIds = async ({
+    workspaceId,
+    userId,
+    workspaceRole,
+}) => {
+    if (isWorkspaceManager(workspaceRole)) return null;
+
+    const projects = await prisma.project.findMany({
+        where: accessibleProjects({ workspaceId, userId, workspaceRole }),
+        select: { id: true },
+    });
+
+    return projects.map((project) => project.id);
 };
 
 export const getWorkspaceProjects = async ({
@@ -121,33 +146,55 @@ export const getWorkspaceProjects = async ({
     userId,
     workspaceRole,
 }) => {
-    const projects = await prisma.project.findMany({
-        where: accessibleProjects({ workspaceId, userId, workspaceRole }),
-        select: projectSelect,
-        orderBy: {
-            createdAt: "desc",
-        },
+    const projectIds = await getAccessibleProjectIds({
+        workspaceId,
+        userId,
+        workspaceRole,
     });
 
-    return withProgress(projects);
+    return remember({
+        ...workspaceProjectsCache({ workspaceId, projectIds }),
+        load: async () => {
+            const projects = await prisma.project.findMany({
+                where: {
+                    workspaceId,
+                    ...(projectIds && { id: { in: projectIds } }),
+                },
+                select: projectSelect,
+                orderBy: {
+                    createdAt: "desc",
+                },
+            });
+
+            return withProgress(projects);
+        },
+    });
 };
 
 export const getProjectById = async ({ projectId, workspaceId }) => {
-    const project = await prisma.project.findFirst({
-        where: {
-            id: projectId,
-            workspaceId,
+    const project = await remember({
+        ...projectDetailsCache(projectId),
+        load: async () => {
+            const found = await prisma.project.findFirst({
+                where: {
+                    id: projectId,
+                    workspaceId,
+                },
+                select: projectSelect,
+            });
+
+            if (!found) {
+                return null;
+            }
+
+            const [result] = await withProgress([found]);
+
+            return result;
         },
-        select: projectSelect,
     });
 
-    if (!project) {
-        return null;
-    }
-
-    const [result] = await withProgress([project]);
-
-    return result;
+    // The cache key only holds the project, so the workspace is checked here too.
+    return project?.workspaceId === workspaceId ? project : null;
 };
 
 export const updateProject = async ({
@@ -244,6 +291,8 @@ export const updateProject = async ({
         return updated;
     });
 
+    await invalidateWorkspace(workspaceId, [projectId]);
+
     const [result] = await withProgress([updatedProject]);
 
     return result;
@@ -261,7 +310,7 @@ export const deleteProject = async ({ projectId, workspaceId, userId }) => {
         return null;
     }
 
-    return prisma.$transaction(async (tx) => {
+    const deleted = await prisma.$transaction(async (tx) => {
         const deletedProject = await tx.project.delete({
             where: {
                 id: projectId,
@@ -280,4 +329,8 @@ export const deleteProject = async ({ projectId, workspaceId, userId }) => {
 
         return deletedProject;
     });
+
+    await invalidateWorkspace(workspaceId, [projectId]);
+
+    return deleted;
 };

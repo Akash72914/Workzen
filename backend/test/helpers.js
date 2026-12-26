@@ -5,7 +5,15 @@ import { after } from "node:test";
 process.env.AUTH_RATE_LIMIT ??= "1000";
 process.env.API_RATE_LIMIT ??= "100000";
 
+// All suites run with the cache, to prove that it changes no answer. Without it:
+// TEST_WITHOUT_REDIS=true npm test
+export const usesRedis = process.env.TEST_WITHOUT_REDIS !== "true";
+const redis = usesRedis ? await import("./redis.js") : null;
+if (redis) process.env.REDIS_URL = redis.redisUrl;
+
 const { default: app } = await import("../src/app.js");
+const { closeRedis, connectRedis } = await import("../src/config/redis.js");
+await connectRedis();
 export const { default: prisma } = await import("../src/config/prisma.js");
 
 const server = app.listen(0);
@@ -17,6 +25,8 @@ after(async () => {
     server.closeAllConnections();
     server.close();
     await prisma.$disconnect();
+    await closeRedis();
+    await redis?.stopRedis();
 });
 
 const runId = `${Date.now()}${Math.floor(Math.random() * 1e6)}`;

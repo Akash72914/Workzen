@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import prisma from "../config/prisma.js";
 import { HttpError, isUniqueViolation } from "../utils/errors.js";
+import { invalidateUser } from "./cache.service.js";
 
 const SALT_ROUNDS = 10;
 
@@ -74,8 +75,8 @@ export const loginUser = async ({ email, password }) => {
   };
 };
 
-export const updateProfile = ({ userId, name }) =>
-  prisma.user.update({
+export const updateProfile = async ({ userId, name }) => {
+  const user = await prisma.user.update({
     where: {
       id: userId,
     },
@@ -84,6 +85,11 @@ export const updateProfile = ({ userId, name }) =>
     },
     select: publicUserSelect,
   });
+
+  await invalidateUser(userId);
+
+  return user;
+};
 
 export const changePassword = async ({
   userId,

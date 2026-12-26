@@ -1,4 +1,5 @@
 import prisma from "../config/prisma.js";
+import { invalidateWorkspace, removeWorkspaceFromCache } from "./cache.service.js";
 
 export const createWorkspace = async ({ name, description, ownerId }) => {
     const result = await prisma.$transaction(async (tx) => {
@@ -96,11 +97,25 @@ export const updateWorkspace = async ({ workspaceId, name, description }) => {
 };
 
 export const deleteWorkspace = async (workspaceId) => {
+    const projects = await prisma.project.findMany({
+        where: {
+            workspaceId,
+        },
+        select: {
+            id: true,
+        },
+    });
+
     const workspace = await prisma.workspace.delete({
         where: {
             id: workspaceId,
         },
     });
+
+    await removeWorkspaceFromCache(
+        workspaceId,
+        projects.map((project) => project.id),
+    );
 
     return workspace;
 };
@@ -199,6 +214,8 @@ export const transferWorkspaceOwnership = async ({
 
         return updatedOwner;
     });
+
+    await invalidateWorkspace(workspaceId);
 
     return result;
 };

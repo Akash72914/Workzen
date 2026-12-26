@@ -1,7 +1,9 @@
 import prisma from "../config/prisma.js";
 import { createActivity } from "./activity.service.js";
+import { invalidateWorkspace, projectTasksCache } from "./cache.service.js";
 import { createNotification } from "./notification.service.js";
 import { accessibleProjects } from "../utils/access.js";
+import { remember } from "../utils/cache.js";
 import { assertDateOrder, toDate } from "../utils/dates.js";
 
 const taskSelect = {
@@ -133,7 +135,7 @@ export const createTask = async ({
 
     assertDateOrder(start, due);
 
-    return prisma.$transaction(async (tx) => {
+    const createdTask = await prisma.$transaction(async (tx) => {
         const { id } = await tx.task.create({
             data: {
                 title,
@@ -175,6 +177,10 @@ export const createTask = async ({
 
         return task;
     });
+
+    await invalidateWorkspace(workspaceId, [projectId]);
+
+    return createdTask;
 };
 
 export const getProjectTasks = async ({ workspaceId, projectId }) => {
@@ -192,17 +198,22 @@ export const getProjectTasks = async ({ workspaceId, projectId }) => {
         throw new Error("Project not found");
     }
 
-    const tasks = await prisma.task.findMany({
-        where: {
-            projectId,
-        },
-        select: taskSelect,
-        orderBy: {
-            createdAt: "desc",
+    return remember({
+        ...projectTasksCache(projectId),
+        load: async () => {
+            const tasks = await prisma.task.findMany({
+                where: {
+                    projectId,
+                },
+                select: taskSelect,
+                orderBy: {
+                    createdAt: "desc",
+                },
+            });
+
+            return tasks.map(formatTask);
         },
     });
-
-    return tasks.map(formatTask);
 };
 
 const TASK_ORDER = {
@@ -406,7 +417,7 @@ export const updateTask = async ({
         data.dueDate === undefined ? task.dueDate : data.dueDate,
     );
 
-    return prisma.$transaction(async (tx) => {
+    const savedTask = await prisma.$transaction(async (tx) => {
         if (labels !== undefined) {
             await setTaskLabels(tx, { projectId, taskId, names: labels });
         }
@@ -523,6 +534,10 @@ export const updateTask = async ({
 
         return updatedTask;
     });
+
+    await invalidateWorkspace(workspaceId, [projectId]);
+
+    return savedTask;
 };
 
 export const deleteTask = async ({
@@ -559,7 +574,7 @@ export const deleteTask = async ({
         throw new Error("Task not found");
     }
 
-    return prisma.$transaction(async (tx) => {
+    const removedTask = await prisma.$transaction(async (tx) => {
         const deletedTask = await tx.task.delete({
             where: {
                 id: taskId,
@@ -578,4 +593,8 @@ export const deleteTask = async ({
 
         return deletedTask;
     });
+
+    await invalidateWorkspace(workspaceId, [projectId]);
+
+    return removedTask;
 };

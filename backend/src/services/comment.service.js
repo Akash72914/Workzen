@@ -1,5 +1,6 @@
 import prisma from "../config/prisma.js";
 import { createActivity } from "./activity.service.js";
+import { invalidateProject } from "./cache.service.js";
 import { createNotification } from "./notification.service.js";
 
 export const createComment = async ({
@@ -39,7 +40,7 @@ export const createComment = async ({
         throw new Error("Task not found");
     }
 
-    return prisma.$transaction(async (tx) => {
+    const createdComment = await prisma.$transaction(async (tx) => {
         const comment = await tx.comment.create({
             data: {
                 content,
@@ -85,6 +86,11 @@ export const createComment = async ({
 
         return comment;
     });
+
+    // Task lists show the number of comments.
+    await invalidateProject(projectId);
+
+    return createdComment;
 };
 
 export const getTaskComments = async ({ workspaceId, projectId, taskId }) => {
@@ -286,6 +292,8 @@ export const deleteComment = async ({
             id: commentId,
         },
     });
+
+    await invalidateProject(projectId);
 
     return deletedComment;
 };

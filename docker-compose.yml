@@ -1,4 +1,4 @@
-# Production stack: Nginx (HTTPS) -> Next.js and Express -> PostgreSQL.
+# Production stack: Nginx (HTTPS) -> Next.js and Express -> PostgreSQL and Redis.
 # Copy .env.example to .env and fill it in first. See README.md.
 name: workzen
 
@@ -11,6 +11,9 @@ x-api: &api
     JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
     JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
     TRUST_PROXY: 1
+    REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+    REDIS_ENABLED: ${REDIS_ENABLED:-true}
+    REDIS_DEFAULT_TTL: ${REDIS_DEFAULT_TTL:-300}
 
 services:
   db:
@@ -27,6 +30,30 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # Only a cache, so nothing is written to disk on purpose: a snapshot could bring
+  # back data that has changed since. No port is published; only the other
+  # containers can reach it.
+  redis:
+    image: redis:8.8-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # Applies pending migrations, then exits. Never resets data.
   migrate:
@@ -47,6 +74,9 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      # Not "healthy": the API also starts and works without the cache.
+      redis:
+        condition: service_started
 
   web:
     build: ./frontend
